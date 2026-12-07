@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+
+{% block title %}Cuộc Họp Của Tôi - SpaceBook IoT{% endblock %}
+
+{% block content %}
+<!-- Header & Action -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
+    <div>
+        <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">Cuộc Họp Bạn Chủ Trì</h2>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'booking_create' %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-calendar-plus me-1"></i> Tạo cuộc họp mới
+        </a>
+    </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Tổng số cuộc họp</span>
+            <div class="stat-value">{{ total_count }} <span class="fs-6 text-muted fw-normal">phiên</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Do bạn đăng ký chủ trì</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Đã phê duyệt</span>
+            <div class="stat-value text-success">{{ approved_count }} <span class="fs-6 text-muted fw-normal">lịch</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Sẵn sàng diễn ra & mở cửa IoT</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Chờ phê duyệt</span>
+            <div class="stat-value text-warning">{{ pending_count }} <span class="fs-6 text-muted fw-normal">yêu cầu</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Đang đợi quản trị viên duyệt</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Xung đột lịch</span>
+            <div class="stat-value {% if conflict_count %}text-danger{% else %}text-muted{% endif %}">{{ conflict_count }} <span class="fs-6 text-muted fw-normal">cuộc</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Cần điều chỉnh giờ hoặc đổi phòng</div>
+        </div>
+    </div>
+</div>
+
+<!-- Table Card -->
+<div class="card-custom overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-custom align-middle">
+            <thead>
+                <tr>
+                    <th class="ps-4">Cuộc họp</th>
+                    <th>Phòng họp</th>
+                    <th>Khung giờ</th>
+                    <th class="text-center">Xung đột</th>
+                    <th class="text-center">Trạng thái</th>
+                    <th class="text-end pe-4">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for mb in my_bookings %}
+                <tr>
+                    <td class="ps-4">
+                        <div class="fw-semibold text-dark">{{ mb.title }}</div>
+                        <div class="small text-muted" style="font-size: 0.75rem;">
+                            <i class="bi bi-people me-1"></i>{{ mb.participants.all|length }} thành viên được mời
+                            {% if mb.content %} • {{ mb.content|truncatechars:45 }}{% endif %}
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge bg-light text-dark border">{{ mb.hall.name }}</span>
+                    </td>
+                    <td class="nowrap">
+                        <div class="fw-medium text-dark">{{ mb.start_at|date:"H:i d/m" }}</div>
+                        <div class="small text-muted" style="font-size: 0.75rem;">đến {{ mb.end_at|date:"H:i d/m" }}</div>
+                    </td>
+                    <td class="text-center nowrap">
+                        {% if mb.conflict %}
+                        <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Trùng lịch</span>
+                        {% else %}
+                        <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Hợp lệ</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center nowrap">
+                        {% if mb.status == 'Duyệt' %}
+                        <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đã duyệt</span>
+                        {% elif mb.status == 'Dự bị' %}
+                        <span class="status-pill status-pill-warning"><span class="status-pill-dot"></span>Dự bị</span>
+                        {% elif mb.status == 'Từ Chối' %}
+                        <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Từ chối</span>
+                        {% else %}
+                        <span class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Chờ duyệt</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end pe-4 nowrap">
+                        {% if mb.status == 'Duyệt' %}
+                        <a href="{% url 'booking_manage' mb.id %}" class="btn btn-sm btn-primary">
+                            <i class="bi bi-gear me-1"></i> Quản lý họp
+                        </a>
+                        {% else %}
+                        <a href="{% url 'booking_manage' mb.id %}" class="btn btn-sm btn-outline-secondary">
+                            Chi tiết
+                        </a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-5 text-muted small">
+                        <i class="bi bi-calendar2-x fs-1 mb-2 d-block text-secondary"></i>
+                        Bạn chưa đăng ký cuộc họp nào. Bấm <strong>"Tạo cuộc họp mới"</strong> để đặt phòng đầu tiên.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

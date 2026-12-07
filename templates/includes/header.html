@@ -1,0 +1,59 @@
+<!-- Sleek Top Header Bar (Only Logo + Account + Logout) -->
+<header class="app-header">
+    <div class="d-flex align-items-center gap-2">
+        {% if user.is_authenticated %}
+        <!-- Nút mở drawer trên mobile (chỉ hiện trên màn hình nhỏ < 992px) -->
+        <button type="button" class="header-toggle-btn d-lg-none" id="sidebarMobileToggleBtn" title="Mở danh mục điều hướng">
+            <i class="bi bi-list fs-5"></i>
+        </button>
+        {% endif %}
+
+        <!-- Brand Logo -->
+        <a class="navbar-brand-custom text-decoration-none" href="{% if user.is_authenticated and user.role == 'Admin' %}{% url 'admin_dashboard' %}{% else %}{% url 'dashboard' %}{% endif %}">
+            <div class="brand-icon-box">
+                <i class="bi bi-cpu-fill"></i>
+            </div>
+            <div class="d-flex align-items-center">
+                <span class="fw-bold text-dark">SpaceBook</span>
+                <span class="brand-badge">IoT v2</span>
+            </div>
+        </a>
+    </div>
+
+    <!-- Right Side: Account + Logout -->
+    <div class="ms-auto d-flex align-items-center gap-3">
+        {% if user.is_authenticated %}
+        <div class="user-pill">
+            {% if user.avatar_url %}
+            <img src="{{ user.avatar_url }}" alt="Avatar" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;">
+            {% else %}
+            <div class="user-avatar-circle">
+                {{ user.fullname|default:user.username|slice:":1"|upper }}
+            </div>
+            {% endif %}
+            <div class="d-none d-sm-flex flex-column text-start me-1">
+                <span class="fw-bold text-dark" style="font-size: 0.85rem; line-height: 1.2;">{{ user.fullname|default:user.username }}</span>
+                <div class="d-flex align-items-center gap-1.5" style="font-size: 0.72rem;">
+                    <span class="badge {% if user.role == 'Admin' %}bg-dark text-white{% else %}bg-secondary-subtle text-secondary border{% endif %} py-0 px-1" style="font-size: 0.68rem;">{{ user.role }}</span>
+                    {% if user.email %}
+                    <span class="text-muted text-truncate" style="max-width: 140px;">{{ user.email }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <form method="post" action="{% url 'logout' %}" class="d-inline mb-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" title="Đăng xuất khỏi hệ thống" style="padding: 0.45rem 0.75rem;">
+                <i class="bi bi-box-arrow-right"></i>
+                <span class="d-none d-md-inline" style="font-size: 0.82rem;">Đăng xuất</span>
+            </button>
+        </form>
+        {% else %}
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'login' %}" class="btn btn-outline-secondary btn-sm">Đăng nhập</a>
+            <a href="{% url 'register' %}" class="btn btn-primary btn-sm">Đăng ký</a>
+        </div>
+        {% endif %}
+    </div>
+</header>

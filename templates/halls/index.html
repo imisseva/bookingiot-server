@@ -1,0 +1,207 @@
+{% extends 'base.html' %}
+
+{% block title %}Danh Sách Phòng Họp - SpaceBook IoT{% endblock %}
+
+{% block content %}
+<!-- Header & Action -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
+    <div>
+        <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">Không Gian Phòng Họp</h2>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'booking_create' %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-calendar-plus me-1"></i> Đăng ký phòng họp
+        </a>
+    </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Tổng số phòng</span>
+            <div class="stat-value">{{ total_halls }} <span class="fs-6 text-muted fw-normal">phòng</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Toàn bộ cơ sở vật chất</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Phòng sẵn sàng</span>
+            <div class="stat-value text-success">{{ ready_halls }} <span class="fs-6 text-muted fw-normal">phòng</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Có thể đặt và sử dụng ngay</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Đang bảo trì</span>
+            <div class="stat-value text-warning">{{ maintenance_halls }} <span class="fs-6 text-muted fw-normal">phòng</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Bảo dưỡng thiết bị & cảm biến</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Tổng sức chứa</span>
+            <div class="stat-value">{{ total_capacity }} <span class="fs-6 text-muted fw-normal">chỗ ngồi</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Quy mô hội thảo toàn hệ thống</div>
+        </div>
+    </div>
+</div>
+
+<!-- Filter Tabs -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div class="nav nav-segmented" role="tablist">
+        <button class="nav-link active" onclick="filterRooms('all', this)">
+            Tất cả ({{ total_halls }})
+        </button>
+        <button class="nav-link" onclick="filterRooms('ready', this)">
+            Sẵn sàng ({{ ready_halls }})
+        </button>
+        {% if maintenance_halls %}
+        <button class="nav-link" onclick="filterRooms('maintenance', this)">
+            Bảo trì ({{ maintenance_halls }})
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Room Cards Grid -->
+<div class="row g-4" id="roomsGrid">
+    {% for hall in halls %}
+    <div class="col-md-6 col-lg-4 room-card-item" data-status="{% if hall.status == 'Được sử dụng' %}ready{% elif hall.status == 'Đang bảo trì' %}maintenance{% else %}other{% endif %}">
+        <div class="card-custom card-interactive h-100 d-flex flex-column overflow-hidden">
+            <!-- Ảnh bìa phòng họp -->
+            <div class="position-relative overflow-hidden" style="height: 185px;">
+                {% if hall.get_image_url %}
+                <img src="{{ hall.get_image_url }}" class="w-100 h-100" alt="{{ hall.name }}" style="object-fit: cover;">
+                {% else %}
+                <div class="w-100 h-100 d-flex align-items-center justify-content-center bg-light text-muted small">
+                    {{ hall.name }}
+                </div>
+                {% endif %}
+
+                <!-- Floating Status Pill -->
+                <div class="position-absolute top-0 end-0 m-2.5">
+                    {% if hall.status == 'Được sử dụng' %}
+                    <span class="status-pill status-pill-active bg-white shadow-xs">
+                        <span class="status-pill-dot"></span>Sẵn sàng
+                    </span>
+                    {% elif hall.status == 'Đang bảo trì' %}
+                    <span class="status-pill status-pill-warning bg-white shadow-xs">
+                        <span class="status-pill-dot"></span>Bảo trì
+                    </span>
+                    {% else %}
+                    <span class="status-pill status-pill-danger bg-white shadow-xs">
+                        <span class="status-pill-dot"></span>Tạm ngưng
+                    </span>
+                    {% endif %}
+                </div>
+
+                <!-- Sức chứa -->
+                <div class="position-absolute bottom-0 start-0 m-2.5">
+                    <span class="badge bg-dark bg-opacity-75 text-white" style="font-size: 0.72rem;">
+                        <i class="bi bi-people me-1"></i>{{ hall.capacity }} chỗ ngồi
+                    </span>
+                </div>
+            </div>
+
+            <!-- Nội dung chi tiết phòng -->
+            <div class="p-3.5 d-flex flex-column flex-grow-1">
+                <div class="mb-2">
+                    <h5 class="fw-bold mb-1 text-dark" style="font-size: 1rem;">{{ hall.name }}</h5>
+                    <div class="text-secondary small d-flex align-items-center gap-1" style="font-size: 0.8rem;">
+                        <i class="bi bi-geo-alt"></i>{{ hall.location }}
+                    </div>
+                </div>
+
+                <!-- Thông tin phần cứng IoT -->
+                <div class="p-2 mb-3 rounded bg-light border border-subtle d-flex justify-content-between align-items-center" style="font-size: 0.75rem;">
+                    <div class="d-flex align-items-center gap-1.5 text-muted">
+                        <i class="bi bi-cpu"></i>
+                        <span>Node IoT:</span>
+                        {% if hall.node %}
+                        <span class="fw-semibold text-dark">{{ hall.node.name|default:hall.node.effective_device_id }}</span>
+                        {% else %}
+                        <span class="text-muted">Chưa gắn</span>
+                        {% endif %}
+                    </div>
+                    {% if hall.node %}
+                        {% if hall.node.is_online %}
+                        <span class="status-pill status-pill-active py-0 px-1.5" style="font-size: 0.68rem;">
+                            <span class="status-pill-dot"></span>Online
+                        </span>
+                        {% else %}
+                        <span class="status-pill status-pill-secondary py-0 px-1.5" style="font-size: 0.68rem;">
+                            <span class="status-pill-dot"></span>Offline
+                        </span>
+                        {% endif %}
+                    {% else %}
+                        <span class="status-pill status-pill-secondary py-0 px-1.5" style="font-size: 0.68rem;">
+                            <span class="status-pill-dot"></span>Chưa cấu hình
+                        </span>
+                    {% endif %}
+                </div>
+
+                <!-- Trang thiết bị -->
+                <div class="mb-3">
+                    <div class="text-muted small mb-1" style="font-size: 0.74rem;">Tiện ích sẵn có:</div>
+                    <div class="d-flex flex-wrap gap-1">
+                        {% for eq in hall.equipments.all|slice:":3" %}
+                        <span class="badge bg-light text-dark border" style="font-size: 0.7rem;">
+                            {{ eq.name }}
+                        </span>
+                        {% empty %}
+                        <span class="text-muted small" style="font-size: 0.72rem;">Trang bị phòng cơ bản</span>
+                        {% endfor %}
+                        {% if hall.equipments.count > 3 %}
+                        <span class="badge bg-light text-muted border" style="font-size: 0.7rem;">+{{ hall.equipments.count|add:"-3" }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Nút hành động -->
+                <div class="mt-auto pt-3 border-top d-flex gap-2">
+                    <a href="{% url 'hall_detail' hall.id %}" class="btn btn-outline-secondary btn-sm flex-grow-1">
+                        {% if hall.user_can_control_now %}
+                        <i class="bi bi-sliders me-1"></i>Điều khiển IoT
+                        {% else %}
+                        <i class="bi bi-info-circle me-1"></i>Chi tiết phòng
+                        {% endif %}
+                    </a>
+                    {% if hall.status == 'Được sử dụng' %}
+                    <a href="{% url 'booking_create' %}?hall_id={{ hall.id }}" class="btn btn-primary btn-sm px-3">
+                        Đặt phòng
+                    </a>
+                    {% else %}
+                    <button class="btn btn-light border text-muted btn-sm px-3" disabled>
+                        Tạm đóng
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="card-custom p-5 text-center text-muted">
+            <i class="bi bi-door-closed fs-1 mb-2 d-block text-secondary"></i>
+            <div>Hiện chưa có phòng họp nào trong hệ thống.</div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<script>
+function filterRooms(status, btn) {
+    document.querySelectorAll('.nav-segmented .nav-link').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    
+    document.querySelectorAll('.room-card-item').forEach(item => {
+        if (status === 'all' || item.dataset.status === status) {
+            item.style.display = 'block';
+        } else {
+            item.style.display = 'none';
+        }
+    });
+}
+</script>
+{% endblock %}

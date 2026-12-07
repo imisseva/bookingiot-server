@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+
+{% block title %}Đăng nhập - SpaceBook IoT{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center my-auto py-3" style="min-height: 74vh;">
+    <div class="col-xl-9 col-lg-10 col-12">
+        <div class="card-custom overflow-hidden shadow-lg border-0" style="border-radius: 20px;">
+            <div class="row g-0">
+                <!-- ========================================== -->
+                <!-- CỘT TRÁI: ẢNH PHÒNG HỌP HIỆN ĐẠI & SANG TRỌNG -->
+                <!-- ========================================== -->
+                <div class="col-lg-5 d-none d-lg-flex flex-column justify-content-between p-5 text-white position-relative"
+                    style="background: linear-gradient(180deg, rgba(15, 23, 42, 0.25) 0%, rgba(15, 23, 42, 0.85) 100%), 
+                           url('https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1000&q=80') center/cover no-repeat;
+                           min-height: 480px;">
+                    
+                    <!-- Top Badge -->
+                    <div class="position-relative z-1">
+                        <div class="d-inline-flex align-items-center px-3 py-1 rounded-pill"
+                            style="background: rgba(255, 255, 255, 0.18); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.25); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em;">
+                            SpaceBook IoT
+                        </div>
+                    </div>
+
+                    <!-- Bottom Content (Rất ít chữ, thanh lịch) -->
+                    <div class="position-relative z-1">
+                        <h2 class="fw-bold mb-2 text-white" style="letter-spacing: -0.03em; line-height: 1.25; font-size: 1.75rem;">
+                            Không gian họp thông minh.
+                        </h2>
+                        <p class="text-white-50 small mb-4" style="line-height: 1.6;">
+                            Tự động hóa phòng họp & Xác thực khuôn mặt AI.
+                        </p>
+
+                        <!-- Glass mini pill -->
+                        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill"
+                            style="background: rgba(0, 0, 0, 0.35); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.15); font-size: 0.75rem;">
+                            <span class="status-pill-dot d-inline-block bg-success" style="width: 8px; height: 8px; border-radius: 50%;"></span>
+                            <span class="text-white opacity-90">Hệ thống sẵn sàng hoạt động</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ========================================== -->
+                <!-- CỘT PHẢI: FORM TINH GỌN (BỎ HẾT ICON RƯỜM RÀ) -->
+                <!-- ========================================== -->
+                <div class="col-lg-7 col-12 p-4 p-md-5 bg-white d-flex flex-column justify-content-center">
+                    <div style="max-width: 360px; margin: 0 auto; width: 100%;">
+                        <div class="mb-4">
+                            <h3 class="fw-bold text-dark mb-1" style="letter-spacing: -0.02em;">Đăng nhập</h3>
+                            <p class="text-muted small mb-0">Truy cập hệ thống quản lý phòng họp</p>
+                        </div>
+
+                        {% if invite_participant %}
+                        <div class="p-3 mb-3 rounded-3 border small" style="background: #f8fafc; border-color: #cbd5e1 !important;">
+                            <div class="fw-semibold text-dark mb-1">Xác thực lời mời cuộc họp</div>
+                            <div class="text-secondary">
+                                Vui lòng nhập mật khẩu của <strong>{{ invite_participant.user.fullname }}</strong> (<code>@{{ invite_participant.user.username }}</code>) để vào thẳng trang xác nhận cuộc họp <strong>{{ invite_participant.booking.title }}</strong>.
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- Form -->
+                        <form method="post" action="{% url 'login' %}">
+                            {% csrf_token %}
+                            {% if next_url %}
+                            <input type="hidden" name="next" value="{{ next_url }}">
+                            {% endif %}
+                            {% if switch_to %}
+                            <input type="hidden" name="switch_to" value="{{ switch_to }}">
+                            {% endif %}
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold text-secondary">Tên đăng nhập</label>
+                                <input type="text" name="username" id="usernameInput" class="form-control"
+                                    value="{{ prefill_username|default:'' }}"
+                                    placeholder="Tên đăng nhập" required style="border-radius: 10px; height: 44px;">
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold text-secondary">Mật khẩu</label>
+                                <div class="input-group">
+                                    <input type="password" name="password" id="passwordInput" class="form-control"
+                                        placeholder="Mật khẩu" required style="border-radius: 10px 0 0 10px; height: 44px;">
+                                    <button type="button" class="btn btn-outline-secondary border" onclick="togglePasswordVisibility()" title="Ẩn/Hiện" style="border-radius: 0 10px 10px 0; border-color: #dee2e6;">
+                                        <i class="bi bi-eye text-muted" id="togglePwdIcon"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary w-100 fw-semibold mt-2" style="border-radius: 10px; height: 44px;">
+                                Đăng nhập
+                            </button>
+                        </form>
+
+                        <!-- Demo Accounts (Monochrome Minimalist Pills) -->
+                        <div class="mt-4 pt-3 border-top">
+                            <div class="text-muted small mb-2" style="font-size: 0.75rem;">
+                                Tài khoản mẫu (click để tự điền):
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-sm btn-light border text-secondary px-3 py-1" style="font-size: 0.8rem; border-radius: 8px;" onclick="fillDemo('admin', 'admin123')">
+                                    Admin
+                                </button>
+                                <button type="button" class="btn btn-sm btn-light border text-secondary px-3 py-1" style="font-size: 0.8rem; border-radius: 8px;" onclick="fillDemo('chutri', '123456')">
+                                    Chủ trì
+                                </button>
+                                <button type="button" class="btn btn-sm btn-light border text-secondary px-3 py-1" style="font-size: 0.8rem; border-radius: 8px;" onclick="fillDemo('nhanvien', '123456')">
+                                    Thành viên
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Register link -->
+                        <div class="text-center mt-4 text-muted small">
+                            Chưa có tài khoản? 
+                            <a href="{% url 'register' %}" class="fw-semibold text-primary text-decoration-none ms-1">Đăng ký</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function togglePasswordVisibility() {
+        var input = document.getElementById('passwordInput');
+        var icon = document.getElementById('togglePwdIcon');
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.classList.replace('bi-eye', 'bi-eye-slash');
+        } else {
+            input.type = 'password';
+            icon.classList.replace('bi-eye-slash', 'bi-eye');
+        }
+    }
+
+    function fillDemo(username, password) {
+        var u = document.getElementById('usernameInput');
+        var p = document.getElementById('passwordInput');
+        u.value = username;
+        p.value = password;
+        u.focus();
+    }
+
+    (function () {
+        var u = document.getElementById('usernameInput');
+        var p = document.getElementById('passwordInput');
+        if (u && u.value && p) {
+            p.focus();
+        } else if (u) {
+            u.focus();
+        }
+    })();
+</script>
+{% endblock %}

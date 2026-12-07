@@ -1,0 +1,550 @@
+﻿{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Phòng họp {{ hall.name }} - SpaceBook IoT{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/iot.css' %}">
+{% endblock %}
+
+{% block content %}
+<!-- Header Bar -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
+    <div class="d-flex align-items-center gap-3">
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm" title="Quay lại">
+            <i class="bi bi-arrow-left"></i>
+        </a>
+        <div>
+            <div class="d-flex align-items-center gap-2">
+                <h3 class="fw-bold mb-0 text-dark">{{ hall.name }}</h3>
+                {% if hall.status == 'Được sử dụng' %}
+                <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Sẵn sàng</span>
+                {% elif hall.status == 'Đang bảo trì' %}
+                <span class="status-pill status-pill-warning"><span class="status-pill-dot"></span>Đang bảo trì</span>
+                {% else %}
+                <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Tạm ngưng</span>
+                {% endif %}
+            </div>
+            <div class="text-secondary small mt-1 d-flex flex-wrap align-items-center gap-2">
+                <span>{{ hall.location|default:'Tòa nhà chính' }}</span>
+                <span>&bull;</span>
+                <span>Sức chứa: <strong>{{ hall.capacity }} người</strong></span>
+                {% if has_iot and node %}
+                <span>&bull;</span>
+                <span>
+                    Trạm IoT: <code>{{ node.effective_room_id }}</code>
+                    {% if node.is_online %}
+                    (<span id="headerNodeStatus" class="text-success fw-semibold">Online</span>)
+                    {% else %}
+                    (<span id="headerNodeStatus" class="text-muted">Offline</span>)
+                    {% endif %}
+                </span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Header Actions -->
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        {% if active_host_booking %}
+        <a href="{% url 'booking_manage' active_host_booking.id %}" class="btn btn-outline-primary btn-sm">
+            Quản lý cuộc họp <span class="d-none d-sm-inline">&amp; Điểm danh</span>
+        </a>
+        {% endif %}
+        {% if hall.status == 'Được sử dụng' %}
+        <a href="{% url 'booking_create' %}?hall_id={{ hall.id }}" class="btn btn-primary btn-sm">
+            Đặt phòng này
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ========================================================== -->
+<!-- PHẦN 1: THÔNG TIN PHÒNG HỌP & LỊCH SỬ DỤNG                 -->
+<!-- ========================================================== -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card-custom p-4 h-100">
+            <h6 class="fw-bold text-dark text-uppercase small tracking-wide mb-3">Thông tin không gian &amp; Trang bị</h6>
+            <p class="text-secondary small mb-4" style="line-height: 1.7;">
+                {{ hall.description|default:"Phòng họp tiêu chuẩn tích hợp hệ thống trình chiếu và âm thanh hội nghị." }}
+            </p>
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="small fw-semibold text-secondary">Trang thiết bị thường trực</span>
+                <span class="badge bg-light text-secondary border">{{ hall.equipments.all|length }} thiết bị</span>
+            </div>
+            <div class="row g-2">
+                {% for eq in hall.equipments.all %}
+                <div class="col-sm-6">
+                    <div class="p-2.5 px-3 rounded border bg-light-subtle d-flex justify-content-between align-items-center" style="font-size: 0.85rem;">
+                        <div>
+                            <div class="fw-semibold text-dark">{{ eq.name }}</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">{{ eq.type }}</div>
+                        </div>
+                        {% if eq.status %}
+                        <span class="status-pill status-pill-active py-0 px-2" style="font-size: 0.7rem;"><span class="status-pill-dot"></span>Tốt</span>
+                        {% else %}
+                        <span class="status-pill status-pill-danger py-0 px-2" style="font-size: 0.7rem;"><span class="status-pill-dot"></span>Bảo trì</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-12 text-muted small fst-italic">
+                    Chưa có thiết bị văn phòng nào được gán cho phòng họp này.
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card-custom p-4 h-100">
+            <h6 class="fw-bold text-dark text-uppercase small tracking-wide mb-3">Lịch họp đã duyệt tại phòng</h6>
+            <div class="table-responsive">
+                <table class="table table-custom align-middle small mb-0">
+                    <thead>
+                        <tr>
+                            <th>Cuộc họp</th>
+                            <th>Chủ trì</th>
+                            <th>Thời gian</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in hall_approved_bookings %}
+                        <tr>
+                            <td class="fw-semibold text-dark">{{ b.title|truncatechars:24 }}</td>
+                            <td class="text-secondary">{{ b.user.fullname|default:b.user.username }}</td>
+                            <td class="text-dark fw-medium nowrap" style="font-size: 0.78rem;">
+                                {{ b.start_at|date:"H:i d/m" }} - {{ b.end_at|date:"H:i d/m" }}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="3" class="text-center text-muted py-3 fst-italic">
+                                Hiện chưa có lịch họp đã duyệt tại phòng này.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if has_iot and not can_control and upcoming_host_booking %}
+<div class="card-custom p-3 mb-4 d-flex flex-row align-items-center gap-3" style="background: #fffbeb; border-color: #fde68a;">
+    <div style="width: 38px; height: 38px; border-radius: 8px; background: #fef3c7; color: #d97706; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0;">
+        <i class="bi bi-clock-history"></i>
+    </div>
+    <div>
+        <strong class="text-dark">Quyền chủ trì: "{{ upcoming_host_booking.title }}"</strong>
+        <div class="text-muted small">
+            Khung giờ họp: <strong>{{ upcoming_host_booking.start_at|date:"H:i d/m/Y" }} - {{ upcoming_host_booking.end_at|date:"H:i d/m/Y" }}</strong>.
+            Quyền điều khiển IoT tự động mở khóa từ <strong>{{ unlock_time|date:"H:i d/m/Y" }}</strong> (trước giờ họp 30 phút).
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- ========================================================================= -->
+<!-- PHẦN 2: BẢNG ĐIỀU KHIỂN THIẾT BỊ IOT TRỰC TIẾP                            -->
+<!-- ========================================================================= -->
+{% if has_iot and can_control %}
+<div class="card-custom p-4 mb-4">
+    <!-- Panel Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom gap-3">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h5 class="fw-bold mb-0 text-dark">Bảng Điều Khiển Thiết Bị IoT Trực Tiếp</h5>
+                {% if node and node.is_online %}
+                <span id="panelNodeBadge" class="status-pill status-pill-active">
+                    <span class="status-pill-dot"></span>Trạm: Online
+                </span>
+                {% else %}
+                <span id="panelNodeBadge" class="status-pill status-pill-danger">
+                    <span class="status-pill-dot"></span>Trạm: Offline
+                </span>
+                {% endif %}
+                <span class="badge bg-light text-secondary border" style="font-size: 0.72rem;" id="realtimeSyncBadge">
+                    <i class="bi bi-broadcast me-1 text-primary"></i>Đồng bộ Realtime
+                </span>
+            </div>
+            {% if active_host_booking %}
+            <div class="small text-success fw-medium mt-1">
+                Đang cấp quyền điều khiển cho Chủ trì: <strong>"{{ active_host_booking.title }}"</strong> &bull; Cửa ra vào được điều khiển tự động tại Raspberry Pi
+            </div>
+            {% elif user.role == 'Admin' %}
+            <div class="small text-muted mt-1">
+                Chế độ Quản trị viên &bull; Trạm: <code>{{ node.effective_room_id }}</code> &bull; Cửa ra vào được điều khiển tự động tại Raspberry Pi
+            </div>
+            {% endif %}
+        </div>
+
+        <form method="post" action="{% url 'iot_device_control' hall.id %}" class="m-0" id="autoModeForm">
+            {% csrf_token %}
+            <input type="hidden" name="cmd_type" value="toggle_auto_mode">
+            {% if not node.is_online %}
+            <button type="submit" id="btnToggleAutoMode" class="btn btn-outline-secondary btn-sm" disabled>
+                Tự động hóa cảm biến: <strong class="ms-1" id="autoModeStateText">Không nhận được</strong>
+            </button>
+            {% elif hall.auto_mode %}
+            <button type="submit" id="btnToggleAutoMode" class="btn btn-primary btn-sm">
+                Tự động hóa cảm biến: <strong class="ms-1" id="autoModeStateText">BẬT</strong>
+            </button>
+            {% else %}
+            <button type="submit" id="btnToggleAutoMode" class="btn btn-outline-secondary btn-sm">
+                Tự động hóa cảm biến: <strong class="ms-1" id="autoModeStateText">TẮT</strong>
+            </button>
+            {% endif %}
+        </form>
+    </div>
+
+    <!-- Cảnh báo khi Trạm Raspberry Pi đang Offline -->
+    {% if not node.is_online %}
+    <div id="nodeOfflineNotice" class="alert alert-secondary border-0 d-flex align-items-center gap-2.5 py-2.5 px-3 mb-3 small" style="border-radius: 10px;">
+    {% else %}
+    <div id="nodeOfflineNotice" class="alert alert-secondary border-0 d-flex align-items-center gap-2.5 py-2.5 px-3 mb-3 small d-none" style="border-radius: 10px;">
+    {% endif %}
+        <i class="bi bi-wifi-off text-danger fs-5"></i>
+        <div>
+            <strong class="text-dark">Trạm Raspberry Pi (<code>{{ node.effective_room_id }}</code>) đang Offline.</strong>
+            Hiện không nhận được dữ liệu cảm biến và trạng thái thiết bị thực tế. Giao diện sẽ tự động cập nhật ngay khi trạm kết nối lại.
+        </div>
+    </div>
+
+    <!-- Thông báo phản hồi lệnh tức thời -->
+    <div id="iotControlFeedback" class="alert alert-success py-2 px-3 small d-none mb-3" style="border-radius: 9px;"></div>
+
+    <!-- Banner Cảnh báo Cháy Realtime -->
+    {% if node.is_online and fire_detected %}
+    <div id="fireAlertBanner" class="alert alert-danger d-flex align-items-center gap-3 mb-4" role="alert" style="border-left: 4px solid #dc2626;">
+    {% else %}
+    <div id="fireAlertBanner" class="alert alert-danger d-flex align-items-center gap-3 mb-4 d-none" role="alert" style="border-left: 4px solid #dc2626;">
+    {% endif %}
+        <i class="bi bi-exclamation-triangle-fill fs-3 text-danger"></i>
+        <div>
+            <div class="fw-bold">CẢNH BÁO CHÁY TẠI {{ hall.name|upper }}!</div>
+            <div class="small">Cảm biến báo cháy từ phần cứng vừa kích hoạt cảnh báo an toàn.</div>
+        </div>
+    </div>
+
+    <!-- 4 Metric Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-3 bg-light-subtle h-100">
+                <div class="text-muted small fw-medium">Nhiệt độ hiện tại</div>
+                <div class="mt-1" id="liveTempWrap">
+                    {% if node.is_online and latest_temp is not None %}
+                    <span class="fs-4 fw-bold text-dark" id="liveTemp">{{ latest_temp|floatformat:1 }}°C</span>
+                    {% else %}
+                    <span class="fs-6 fw-semibold text-muted" id="liveTemp">Không nhận được</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-3 bg-light-subtle h-100">
+                <div class="text-muted small fw-medium">Độ ẩm không khí</div>
+                <div class="mt-1" id="liveHumWrap">
+                    {% if node.is_online and latest_hum is not None %}
+                    <span class="fs-4 fw-bold text-dark" id="liveHum">{{ latest_hum|floatformat:0 }}%</span>
+                    {% else %}
+                    <span class="fs-6 fw-semibold text-muted" id="liveHum">Không nhận được</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-3 bg-light-subtle h-100">
+                <div class="text-muted small fw-medium">Số người trong phòng</div>
+                <div class="mt-1" id="liveOccWrap" data-capacity="{{ hall.capacity }}">
+                    {% if node.is_online %}
+                    <span class="fs-4 fw-bold text-dark" id="liveOccupancy">{{ hall.occupancy }} / {{ hall.capacity }}</span>
+                    {% else %}
+                    <span class="fs-6 fw-semibold text-muted" id="liveOccupancy">Không nhận được</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-3 bg-light-subtle h-100">
+                <div class="text-muted small fw-medium">Cảm biến an toàn</div>
+                <div class="mt-1" id="liveFireStatus">
+                    {% if not node.is_online %}
+                    <span class="fs-6 fw-semibold text-muted">Không nhận được</span>
+                    {% elif fire_detected %}
+                    <span class="fs-5 fw-bold text-danger">CẢNH BÁO CHÁY</span>
+                    {% else %}
+                    <span class="fs-5 fw-bold text-success">An toàn</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Cột trái: Điều khiển Đèn PWM & Quạt DC PWM + Biểu đồ Cảm biến -->
+        <div class="col-lg-7">
+            <div class="row g-3 mb-4">
+                <!-- Đèn Chiếu Sáng PWM (0-100%) -->
+                <div class="col-md-6">
+                    <div class="card-custom p-3.5 h-100 d-flex flex-column justify-content-between" id="lightControlCard">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <h6 class="fw-bold mb-0 text-dark">
+                                    <i class="bi bi-lightbulb-fill text-warning me-1"></i>Đèn Chiếu Sáng PWM
+                                </h6>
+                                {% if not node.is_online %}
+                                <span id="lightPowerBadge" class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Không nhận được</span>
+                                {% elif light_level > 0 %}
+                                <span id="lightPowerBadge" class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đang sáng ({{ light_level }}%)</span>
+                                {% else %}
+                                <span id="lightPowerBadge" class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Đang tắt</span>
+                                {% endif %}
+                            </div>
+                            <div class="d-flex justify-content-between align-items-baseline mb-2">
+                                <span class="text-muted small">Công suất độ sáng:</span>
+                                {% if node.is_online and light_level is not None %}
+                                <span class="fw-bold text-primary fs-4" id="lightSliderDisplay"><span id="lightSliderVal">{{ light_level }}</span>%</span>
+                                {% else %}
+                                <span class="fw-semibold text-muted small" id="lightSliderDisplay"><span id="lightSliderVal">Không nhận được</span></span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <form method="post" action="{% url 'iot_device_control' hall.id %}" class="m-0" id="lightControlForm">
+                            {% csrf_token %}
+                            <input type="hidden" name="cmd_type" value="set_light_level">
+                            {% if node.is_online %}
+                            <input type="range" name="level" class="form-range mb-2" min="0" max="100" step="5" value="{{ light_level|default:0 }}" id="lightRangeInput">
+                            {% else %}
+                            <input type="range" name="level" class="form-range mb-2" min="0" max="100" step="5" value="0" id="lightRangeInput" disabled>
+                            {% endif %}
+
+                            <div class="d-flex gap-1.5 mb-2.5">
+                                {% if node.is_online %}
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-light-preset" data-level="0">Tắt (0%)</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-light-preset" data-level="40">40%</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-light-preset" data-level="70">70%</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-light-preset" data-level="100">100%</button>
+                                {% else %}
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-light-preset" data-level="0" disabled>Tắt (0%)</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-light-preset" data-level="40" disabled>40%</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-light-preset" data-level="70" disabled>70%</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-light-preset" data-level="100" disabled>100%</button>
+                                {% endif %}
+                            </div>
+
+                            {% if node.is_online %}
+                            <button type="submit" id="btnSubmitLight" class="btn btn-dark btn-sm w-100">Áp dụng độ sáng</button>
+                            {% else %}
+                            <button type="submit" id="btnSubmitLight" class="btn btn-dark btn-sm w-100" disabled>Trạm đang Offline</button>
+                            {% endif %}
+
+                            <div class="text-muted mt-2 text-center" style="font-size: 0.72rem;" id="lightSyncMeta">
+                                {% if node.is_online %}
+                                Mức hiện tại: <strong>{{ light_level|default:0 }}%</strong>
+                                {% if light_reported is not None %} &bull; Mạch báo: <strong>{{ light_reported }}%</strong>{% endif %}
+                                {% else %}
+                                Chưa nhận được phản hồi từ Raspberry Pi
+                                {% endif %}
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Quạt DC PWM (0-100%) -->
+                <div class="col-md-6">
+                    <div class="card-custom p-3.5 h-100 d-flex flex-column justify-content-between" id="fanControlCard">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <h6 class="fw-bold mb-0 text-dark">
+                                    <i class="bi bi-fan text-info me-1"></i>Quạt Động Cơ DC PWM
+                                </h6>
+                                {% if not node.is_online %}
+                                <span id="fanPowerBadge" class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Không nhận được</span>
+                                {% elif fan_level > 0 %}
+                                <span id="fanPowerBadge" class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đang chạy ({{ fan_level }}%)</span>
+                                {% else %}
+                                <span id="fanPowerBadge" class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Đang tắt</span>
+                                {% endif %}
+                            </div>
+                            <div class="d-flex justify-content-between align-items-baseline mb-2">
+                                <span class="text-muted small">Tốc độ quay quạt:</span>
+                                {% if node.is_online and fan_level is not None %}
+                                <span class="fw-bold text-primary fs-4" id="fanSliderDisplay"><span id="fanSliderVal">{{ fan_level }}</span>%</span>
+                                {% else %}
+                                <span class="fw-semibold text-muted small" id="fanSliderDisplay"><span id="fanSliderVal">Không nhận được</span></span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <form method="post" action="{% url 'iot_device_control' hall.id %}" class="m-0" id="fanControlForm">
+                            {% csrf_token %}
+                            <input type="hidden" name="cmd_type" value="set_fan_level">
+                            {% if node.is_online %}
+                            <input type="range" name="level" class="form-range mb-2" min="0" max="100" step="5" value="{{ fan_level|default:0 }}" id="fanRangeInput">
+                            {% else %}
+                            <input type="range" name="level" class="form-range mb-2" min="0" max="100" step="5" value="0" id="fanRangeInput" disabled>
+                            {% endif %}
+
+                            <div class="d-flex gap-1.5 mb-2.5">
+                                {% if node.is_online %}
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-fan-preset" data-level="0">Tắt (0%)</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-fan-preset" data-level="40">40%</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-fan-preset" data-level="70">70%</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-fan-preset" data-level="100">100%</button>
+                                {% else %}
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-fan-preset" data-level="0" disabled>Tắt (0%)</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-fan-preset" data-level="40" disabled>40%</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-fan-preset" data-level="70" disabled>70%</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill js-fan-preset" data-level="100" disabled>100%</button>
+                                {% endif %}
+                            </div>
+
+                            {% if node.is_online %}
+                            <button type="submit" id="btnSubmitFan" class="btn btn-dark btn-sm w-100">Áp dụng tốc độ quạt</button>
+                            {% else %}
+                            <button type="submit" id="btnSubmitFan" class="btn btn-dark btn-sm w-100" disabled>Trạm đang Offline</button>
+                            {% endif %}
+
+                            <div class="text-muted mt-2 text-center" style="font-size: 0.72rem;" id="fanSyncMeta">
+                                {% if node.is_online %}
+                                Mức hiện tại: <strong>{{ fan_level|default:0 }}%</strong>
+                                {% if fan_reported is not None %} &bull; Mạch báo: <strong>{{ fan_reported }}%</strong>{% endif %}
+                                {% else %}
+                                Chưa nhận được phản hồi từ Raspberry Pi
+                                {% endif %}
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Biểu đồ Nhiệt độ & Độ ẩm thực tế -->
+            <div class="card-custom p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0 text-dark">Biến Thiên Nhiệt Độ &amp; Độ Ẩm Thực Tế</h6>
+                    <small class="text-muted">Dữ liệu thực từ cảm biến Raspberry Pi / ESP32</small>
+                </div>
+                <canvas id="sensorChart" height="115"></canvas>
+            </div>
+        </div>
+
+        <!-- Cột phải: Nhật ký Lệnh MQTT Realtime & Sự kiện Cảm biến Cửa -->
+        <div class="col-lg-5">
+            <!-- Lịch sử lệnh MQTT Realtime -->
+            <div class="card-custom p-4 mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0 text-dark">Nhật Ký Lệnh Điều Khiển</h6>
+                    <span class="badge bg-light text-secondary border" style="font-size: 0.7rem;">MQTT Realtime</span>
+                </div>
+                <div class="table-responsive" style="max-height: 245px;">
+                    <table class="table table-custom align-middle small mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3 nowrap">Thiết bị</th>
+                                <th>Mức đặt</th>
+                                <th class="nowrap text-center">Trạng thái</th>
+                                <th class="pe-3 nowrap text-end">Thời gian</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentCommandsBody">
+                            {% for cmd in recent_commands %}
+                            <tr id="cmd-row-{{ cmd.command_id }}">
+                                <td class="ps-3 nowrap"><code>{{ cmd.device.code }}</code></td>
+                                <td>
+                                    <strong>{{ cmd.payload.value|default:0 }}%</strong>
+                                    <span class="text-muted" style="font-size: 0.72rem;">({{ cmd.source }})</span>
+                                </td>
+                                <td class="nowrap text-center">
+                                    {% if cmd.status == 'APPLIED' or cmd.status == 'ACKED' %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">{{ cmd.status }}</span>
+                                    {% elif cmd.status == 'FAILED' %}
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ cmd.status }}</span>
+                                    {% else %}
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ cmd.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td class="pe-3 nowrap text-end text-muted">{{ cmd.created_at|date:"H:i:s" }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr id="emptyCommandsRow">
+                                <td colspan="4" class="text-center text-muted py-3 fst-italic">Chưa có lệnh điều khiển nào.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Nhật ký Vào/Ra từ Cảm biến Hồng ngoại tại Cửa (Raspberry Pi gửi lên) -->
+            <div class="card-custom p-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0 text-dark">Sự Kiện Vào / Ra Qua Cửa</h6>
+                    <span class="badge bg-light text-secondary border" style="font-size: 0.7rem;">Từ Raspberry Pi</span>
+                </div>
+                <div class="text-muted mb-3" style="font-size: 0.74rem;">
+                    Cửa phòng họp tự động xác thực và đóng/mở trực tiếp trên Raspberry Pi &amp; ESP32.
+                </div>
+                <div class="table-responsive" style="max-height: 215px;">
+                    <table class="table table-custom align-middle small mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Sự kiện</th>
+                                <th>Thành viên</th>
+                                <th class="pe-3 text-end nowrap">Thời điểm</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentOccupancyBody">
+                            {% for oc in recent_occupancy %}
+                            <tr>
+                                <td class="ps-3 nowrap">
+                                    {% if oc.event_type == 'person_entered' %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">Vào (+1)</span>
+                                    {% elif oc.is_anomaly %}
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Bất thường</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary border">Ra (-1)</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-truncate" style="max-width: 140px;">
+                                    {% if oc.person %}{{ oc.person.fullname }}{% else %}<span class="text-muted">Cảm biến IR</span>{% endif %}
+                                </td>
+                                <td class="pe-3 text-end text-muted nowrap">{{ oc.occurred_at|date:"H:i:s d/m" }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-3 fst-italic">Chưa có lượt vào/ra nào từ Raspberry Pi.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dữ liệu JSON tách biệt cho JavaScript -->
+<script id="chartLabelsData" type="application/json">{{ chart_labels_json|safe }}</script>
+<script id="chartTempsData" type="application/json">{{ chart_temps_json|safe }}</script>
+<script id="chartHumsData" type="application/json">{{ chart_hums_json|safe }}</script>
+<div id="hallClientConfig"
+     data-hall-id="{{ hall.id }}"
+     data-node-online="{% if node.is_online %}1{% else %}0{% endif %}"
+     data-control-url="{% url 'iot_device_control' hall.id %}"
+     data-live-state-url="{% url 'api_hall_live_state' hall.id %}"
+     data-ws-base="{{ WS_BASE_URL|default:'' }}"
+     style="display: none;"></div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if has_iot and can_control %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/hall_iot.js' %}?v=5"></script>
+{% endif %}
+{% endblock %}

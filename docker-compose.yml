@@ -1,0 +1,142 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: spacebook_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 1. Container GIAO DIỆN WEB (Web UI - Chạy Gunicorn WSGI tại cổng 8000)
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spacebook_web
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DISABLE_CSRF_FOR_DEV: "1"
+      CONTAINER_ROLE: web
+      SPLIT_SERVICES: "True"
+      API_WS_PORT: "8001"
+      MQTT_AUTO_START_IN_WEB: "False"
+      DEBUG: "True"
+      USE_REDIS: "True"
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      FACE_EMBEDDING_URL: https://ghuy0112-posedetection.hf.space/extract_profile
+      FACE_COSINE_THRESHOLD: "0.45"
+      FACE_COSINE_MARGIN: "0.05"
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - media_data:/app/media
+    extra_hosts:
+      - "aws-1-ap-southeast-1.pooler.supabase.com:13.213.241.248"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # 2. Container BACKEND API & WEBSOCKET RIÊNG (Chạy Daphne ASGI tại cổng 8001)
+  api_ws:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spacebook_api_ws
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      CONTAINER_ROLE: api_ws
+      SPLIT_SERVICES: "True"
+      API_WS_PORT: "8001"
+      MQTT_AUTO_START_IN_WEB: "False"
+      DEBUG: "True"
+      USE_REDIS: "True"
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      FACE_EMBEDDING_URL: https://ghuy0112-posedetection.hf.space/extract_profile
+      FACE_COSINE_THRESHOLD: "0.45"
+      FACE_COSINE_MARGIN: "0.05"
+    ports:
+      - "8001:8001"
+    volumes:
+      - .:/app
+      - media_data:/app/media
+    extra_hosts:
+      - "aws-1-ap-southeast-1.pooler.supabase.com:13.213.241.248"
+    depends_on:
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_started
+
+  # 3. Container CELERY WORKER (Xử lý hàng đợi ngầm)
+  celery:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spacebook_celery
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      CONTAINER_ROLE: celery
+      SPLIT_SERVICES: "True"
+      MQTT_AUTO_START_IN_WEB: "False"
+      DEBUG: "True"
+      USE_REDIS: "True"
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    volumes:
+      - .:/app
+      - media_data:/app/media
+    extra_hosts:
+      - "aws-1-ap-southeast-1.pooler.supabase.com:13.213.241.248"
+    depends_on:
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_started
+
+  # 4. Container MQTT WORKER (Kết nối duy nhất tới MQTTY Broker TLS port 8883)
+  mqtt_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spacebook_mqtt_worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      CONTAINER_ROLE: mqtt_worker
+      SPLIT_SERVICES: "True"
+      MQTT_AUTO_START_IN_WEB: "False"
+      DEBUG: "True"
+      USE_REDIS: "True"
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    volumes:
+      - .:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_started
+
+volumes:
+  redisdata:
+  media_data:

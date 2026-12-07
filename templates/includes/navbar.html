@@ -1,0 +1,161 @@
+<!-- Sleek Top Navigation -->
+<nav class="navbar navbar-expand-lg sticky-top navbar-custom">
+    <div class="container">
+        <!-- Brand Logo -->
+        <a class="navbar-brand-custom" href="{% url 'dashboard' %}">
+            <div class="brand-icon-box">
+                <i class="bi bi-cpu-fill"></i>
+            </div>
+            <div>
+                <span>SpaceBook</span>
+                <span class="brand-badge">IoT v2</span>
+            </div>
+        </a>
+
+        <!-- Mobile Toggle -->
+        <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse"
+            data-bs-target="#navbarMain">
+            <i class="bi bi-list fs-3 text-dark"></i>
+        </button>
+
+        <!-- Menu Content -->
+        <div class="collapse navbar-collapse" id="navbarMain">
+            {% if user.is_authenticated %}
+                {% if user.role == 'Admin' %}
+                <!-- ============================================== -->
+                <!-- 1. THANH ĐIỀU HƯỚNG DÀNH RIÊNG CHO QUẢN TRỊ VIÊN -->
+                <!-- ============================================== -->
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4 gap-1">
+                    <li class="nav-item">
+                        <a class="nav-link-custom {% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}"
+                            href="{% url 'admin_dashboard' %}">
+                            <i class="bi bi-speedometer2"></i> Tổng quan quản trị
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link-custom {% if request.resolver_match.url_name == 'admin_bookings_list' %}active{% endif %}"
+                            href="{% url 'admin_bookings_list' %}">
+                            <i class="bi bi-card-checklist text-warning"></i> Duyệt đặt phòng
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link-custom {% if request.resolver_match.url_name == 'admin_halls_list' or 'halls' in request.path and '/admin/' in request.path %}active{% endif %}"
+                            href="{% url 'admin_halls_list' %}">
+                            <i class="bi bi-door-open text-success"></i> Quản lý phòng họp
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link-custom {% if request.resolver_match.url_name == 'iot_dashboard' %}active{% endif %}"
+                            href="{% url 'iot_dashboard' %}">
+                            <i class="bi bi-cpu text-info"></i> Giám sát IoT
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link-custom {% if request.resolver_match.url_name == 'reports_dashboard' %}active{% endif %}"
+                            href="{% url 'reports_dashboard' %}">
+                            <i class="bi bi-bar-chart-line text-primary"></i> Báo cáo
+                        </a>
+                    </li>
+
+                    <!-- Menu Cấu hình & Quản lý khác -->
+                    <li class="nav-item dropdown">
+                        <a class="nav-link-custom dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-gear"></i> Mở rộng
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-custom">
+                            <li>
+                                <a class="dropdown-item-custom" href="{% url 'admin_accounts_list' %}">
+                                    <i class="bi bi-people text-secondary"></i> Quản lý tài khoản (Accounts)
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item-custom" href="{% url 'admin_equipments_list' %}">
+                                    <i class="bi bi-projector text-warning"></i> Thiết bị thông thường
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item-custom" href="{% url 'admin_iot_devices_list' %}">
+                                    <i class="bi bi-sliders text-info"></i> Thiết bị IoT (Đèn/Quạt/Cửa)
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item-custom" href="{% url 'admin_notifications_queue' %}">
+                                    <i class="bi bi-envelope-paper text-danger"></i> Hàng đợi Email & Thông báo
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider my-1"></li>
+                            <li>
+                                <a class="dropdown-item-custom" href="{% url 'dashboard' %}?view=user">
+                                    <i class="bi bi-eye text-primary"></i> Xem giao diện Nhân viên
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+                {% else %}
+                <!-- ============================================== -->
+                <!-- 2. THANH ĐIỀU HƯỚNG DÀNH CHO NHÂN VIÊN / USER -->
+                <!-- ============================================== -->
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4 gap-1">
+                    <li class="nav-item">
+                        <a class="nav-link-custom {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"
+                            href="{% url 'dashboard' %}">
+                            <i class="bi bi-calendar2-week"></i> Lịch họp & Tổng quan
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link-custom {% if request.resolver_match.url_name == 'booking_create' %}active{% endif %}"
+                            href="{% url 'booking_create' %}">
+                            <i class="bi bi-calendar-plus text-primary"></i> Đặt phòng họp
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link-custom {% if request.resolver_match.url_name == 'face_enroll' %}active{% endif %}"
+                            href="{% url 'face_enroll' %}">
+                            <i class="bi bi-person-bounding-box text-success"></i> Khuôn mặt Face ID
+                        </a>
+                    </li>
+                </ul>
+                {% endif %}
+
+            <!-- User profile & Logout -->
+            <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0">
+                <div class="user-pill">
+                    {% if user.avatar_url %}
+                    <img src="{{ user.avatar_url }}" alt="Avatar" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;">
+                    {% else %}
+                    <div class="user-avatar-circle">
+                        {{ user.fullname|default:user.username|slice:":1"|upper }}
+                    </div>
+                    {% endif %}
+                    <div class="d-flex flex-column text-start me-1">
+                        <span class="fw-bold" style="font-size: 0.85rem; line-height: 1.2;">{{ user.fullname|default:user.username }}</span>
+                        <div class="d-flex align-items-center gap-1" style="font-size: 0.72rem;">
+                            <span class="badge {% if user.role == 'Admin' %}bg-danger{% else %}bg-primary{% endif %} py-0 px-1"
+                                style="font-size: 0.68rem;">{{ user.role }}</span>
+                            {% if user.face_enrolled %}
+                            <span class="text-success fw-semibold"><i class="bi bi-shield-check"></i> Face ID</span>
+                            {% else %}
+                            <a href="{% url 'face_enroll' %}" class="text-warning text-decoration-none fw-semibold">Thêm Face ID</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <form method="post" action="{% url 'logout' %}" class="d-inline mb-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-secondary btn-sm" title="Đăng xuất"
+                        style="padding: 0.45rem 0.65rem;">
+                        <i class="bi bi-box-arrow-right"></i>
+                    </button>
+                </form>
+            </div>
+            {% else %}
+            <div class="ms-auto d-flex align-items-center gap-2">
+                <a href="{% url 'login' %}" class="btn btn-outline-secondary btn-sm">Đăng nhập</a>
+                <a href="{% url 'register' %}" class="btn btn-primary btn-sm">Đăng ký & Quét mặt AI</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</nav>

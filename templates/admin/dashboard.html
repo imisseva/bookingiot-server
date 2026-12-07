@@ -1,0 +1,204 @@
+{% extends 'base.html' %}
+
+{% block title %}Bảng Điều Khiển Quản Trị - SpaceBook IoT{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
+    <div>
+        <div class="d-flex align-items-center gap-2">
+            <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">Tổng quan</h2>
+        </div>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a href="{% url 'admin_hall_create' %}" class="btn btn-primary btn-sm">
+            Thêm phòng
+        </a>
+        <a href="{% url 'admin_bookings_list' %}" class="btn btn-outline-secondary btn-sm">
+            Đơn đặt phòng
+        </a>
+    </div>
+</div>
+
+<!-- KPI Stat Cards (Clean, Typography-driven, Zero Giant Emoji Circles) -->
+<div class="row g-3 mb-4">
+    <!-- Đơn chờ duyệt -->
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="stat-label">Đơn chờ duyệt</span>
+
+            </div>
+            <div class="stat-value">{{ pending_bookings|length }}</div>
+        </div>
+    </div>
+
+    <!-- Xung đột lịch -->
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="stat-label">Đơn trùng lịch</span>
+                <span class="status-pill-dot {% if conflicted_count > 0 %}bg-danger{% else %}bg-success{% endif %}"></span>
+            </div>
+            <div class="stat-value {% if conflicted_count > 0 %}text-danger{% endif %}">{{ conflicted_count }}</div>
+        </div>
+    </div>
+
+    <!-- Phòng sẵn sàng -->
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="stat-label">Phòng sẵn sàng</span>
+                <span class="status-pill-dot bg-success"></span>
+            </div>
+            <div class="stat-value">{{ active_halls }}/{{ total_halls }}</div>
+        </div>
+    </div>
+
+    <!-- Trạm IoT Online -->
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="stat-label">Trạm IoT kết nối</span>
+                <span class="status-pill-dot {% if online_nodes == total_nodes %}bg-success{% else %}bg-warning{% endif %}"></span>
+            </div>
+            <div class="stat-value">{{ online_nodes }}/{{ total_nodes }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Main 2-Column Content -->
+<div class="row g-4">
+    <!-- CỘT TRÁI: DUYỆT ĐƠN & LỊCH HỌP HÔM NAY -->
+    <div class="col-12">
+        <!-- ĐƠN CHỜ PHÊ DUYỆT -->
+        <div class="card-custom mb-4 overflow-hidden">
+            <div class="p-3.5 bg-white border-bottom d-flex justify-content-between align-items-center">
+                <div>
+                    <h6 class="fw-bold mb-0 text-dark">Yêu cầu chờ duyệt</h6>
+                </div>
+                {% if pending_bookings %}
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-1">
+                    {{ pending_bookings|length }} đơn chờ
+                </span>
+                {% endif %}
+            </div>
+
+            {% if pending_bookings %}
+            <div class="table-responsive">
+                <table class="table table-custom align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Cuộc họp & Chủ trì</th>
+                            <th>Phòng & Thời gian</th>
+                            <th class="text-center nowrap">Xung đột</th>
+                            <th class="text-end pe-4 nowrap">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in pending_bookings %}
+                        <tr class="{% if b.approved_overlaps %}table-danger{% elif b.waiting_overlaps %}table-warning{% endif %}">
+                            <td class="ps-4">
+                                <div class="fw-semibold text-dark">{{ b.title }}</div>
+                                <div class="small text-secondary mt-0.5">
+                                    {{ b.user.fullname|default:b.user.username }} • {{ b.attendee }} người
+                                </div>
+                            </td>
+                            <td>
+                                <div class="fw-medium text-dark">{{ b.hall.name }}</div>
+                                <div class="small text-secondary nowrap" style="font-size: 0.78rem;">
+                                    {{ b.start_at|date:"H:i" }} – {{ b.end_at|date:"H:i d/m" }}
+                                </div>
+                            </td>
+                            <td class="text-center nowrap">
+                                {% include "admin/bookings/conflict.html" with booking=b only %}
+                            </td>
+                            <td class="text-end pe-4 nowrap">
+                                <div class="d-inline-flex gap-1.5 align-items-center">
+                                    <form method="post" action="{% url 'admin_booking_update_status' b.id %}" class="d-inline m-0">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="status" value="Duyệt">
+                                        <input type="hidden" name="next" value="{% url 'admin_dashboard' %}">
+                                        <button type="submit" {% if b.approved_overlaps %}disabled{% endif %} class="btn btn-primary btn-sm">
+                                            Duyệt
+                                        </button>
+                                    </form>
+
+                                    <form method="post" action="{% url 'admin_booking_update_status' b.id %}" class="d-inline m-0">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="status" value="Từ Chối">
+                                        <input type="hidden" name="next" value="{% url 'admin_dashboard' %}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Từ chối yêu cầu này?')">
+                                            Từ chối
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-5 text-center text-muted">
+                <div class="fw-medium text-dark">Không có yêu cầu chờ duyệt</div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- LỊCH HỌP HÔM NAY -->
+        <div class="card-custom overflow-hidden">
+            <div class="p-3.5 bg-white border-bottom d-flex justify-content-between align-items-center">
+                <div>
+                    <h6 class="fw-bold mb-0 text-dark">Lịch họp hôm nay</h6>
+                </div>
+                <a href="{% url 'admin_bookings_list' %}" class="text-decoration-none small text-dark fw-medium">Xem tất cả &rarr;</a>
+            </div>
+
+            {% if today_bookings %}
+            <div class="table-responsive">
+                <table class="table table-custom align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Cuộc họp</th>
+                            <th class="nowrap">Phòng họp</th>
+                            <th class="nowrap">Khung giờ</th>
+                            <th>Chủ trì</th>
+                            <th class="text-end pe-4 nowrap">Chi tiết</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tb in today_bookings %}
+                        <tr>
+                            <td class="ps-4">
+                                <div class="fw-semibold text-dark">{{ tb.title }}</div>
+                                <div class="small text-muted" style="font-size: 0.75rem;">{{ tb.attendee }} người tham gia</div>
+                            </td>
+                            <td class="nowrap">
+                                <span class="badge bg-light text-dark border">{{ tb.hall.name }}</span>
+                            </td>
+                            <td class="nowrap">
+                                <div class="fw-medium text-dark">{{ tb.start_at|date:"H:i" }} – {{ tb.end_at|date:"H:i" }}</div>
+                            </td>
+                            <td>
+                                <div class="text-secondary small">{{ tb.user.fullname|default:tb.user.username }}</div>
+                            </td>
+                            <td class="text-end pe-4 nowrap">
+                                <a href="{% url 'booking_manage' tb.id %}" class="btn btn-sm btn-outline-secondary">
+                                    Chi tiết
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-4 text-center text-muted small">
+                Hôm nay không có cuộc họp nào được lên lịch.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

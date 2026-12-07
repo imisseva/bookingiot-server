@@ -1,0 +1,69 @@
+# =========================================================
+# PYTHON & DJANGO
+# =========================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.Python
+
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+
+# Environment Variables & Secrets (KHÔNG ĐẨY LÊN GIT)
+.env
+.env.*
+!.env.example
+
+# Databases & Local Backups
+*.sqlite3
+*.sqlite3-journal
+db.sqlite3
+backup_*.json
+backup_data.json
+backup_photos/
+
+# Django Static & Media Generated Files
+staticfiles/
+staticfiles.zip
+media/
+
+# Celery & Logs
+celerybeat-schedule
+celerybeat.pid
+*.log
+logs/
+
+# =========================================================
+# FLUTTER / MOBILE (nếu có thư mục mobile)
+# =========================================================
+mobile/.dart_tool/
+mobile/.packages
+mobile/build/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/ios/Pods/
+mobile/ios/Flutter/ephemeral/
+mobile/android/build/
+mobile/android/.gradle/
+mobile/android/local.properties
+
+# =========================================================
+# IDE, OS & TOOLS
+# =========================================================
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+.pytest_cache/
+.coverage
+htmlcov/

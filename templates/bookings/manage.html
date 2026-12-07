@@ -1,0 +1,549 @@
+{% extends 'base.html' %}
+
+{% block title %}Quản lý Cuộc họp - SpaceBook IoT{% endblock %}
+
+{% block content %}
+<!-- Header Bar -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div class="d-flex align-items-center gap-3">
+        <a href="{% url 'my_bookings' %}" class="btn btn-outline-secondary btn-sm" title="Quay lại" style="border-radius: 8px;">
+            <i class="bi bi-arrow-left"></i>
+        </a>
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">
+                    {{ booking.title }}
+                </h2>
+                {% if booking.status == 'Duyệt' %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill" style="font-size: 0.76rem;">Đã phê duyệt</span>
+                {% elif booking.status == 'Chưa Duyệt' %}
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1 rounded-pill" style="font-size: 0.76rem;">Chờ Admin duyệt</span>
+                {% else %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1 rounded-pill" style="font-size: 0.76rem;">
+                    {{ booking.status }}
+                </span>
+                {% endif %}
+            </div>
+            <div class="text-muted small d-flex flex-wrap align-items-center gap-2">
+                <span>
+                    Phòng: <strong class="text-dark">{{ booking.hall.name }}</strong>
+                    ({{ booking.hall.location }})
+                </span>
+                <span>•</span>
+                <span>
+                    {{ booking.start_at|date:"H:i" }} – {{ booking.end_at|date:"H:i d/m/Y" }}
+                </span>
+                <span>•</span>
+                <span>
+                    Chủ trì: <strong>{{ booking.user.fullname|default:booking.user.username }}</strong>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'hall_detail' booking.hall.id %}" class="btn btn-primary btn-sm px-3 shadow-sm" style="border-radius: 8px;">
+            Bảng Điều Khiển IoT
+        </a>
+    </div>
+</div>
+
+{% if booking.status != 'Duyệt' %}
+<div class="card-custom p-3 mb-4 d-flex flex-row align-items-center gap-3" style="background: #fffbeb; border-color: #fde68a; border-radius: 12px;">
+    <div style="width: 36px; height: 36px; border-radius: 50%; background: #fef3c7; color: #d97706; display: flex; align-items: center; justify-content: center;">
+        <i class="bi bi-hourglass-split"></i>
+    </div>
+    <div class="small">
+        <strong class="text-dark">Yêu cầu mượn phòng đang chờ Admin phê duyệt</strong>
+        <div class="text-muted mt-0.5">Sau khi Admin duyệt, bạn sẽ được mở khóa toàn bộ quyền mời thành viên và điều khiển thiết bị IoT phòng.</div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Quick KPI Stats -->
+<div class="row g-2 g-md-3 mb-4">
+    <div class="col-6 col-sm-4 col-md-2">
+        <div class="card-custom p-2.5 p-sm-3 text-center h-100">
+            <div class="text-muted small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Tổng mời</div>
+            <div class="fs-4 fw-bold text-dark mt-1">{{ stats.total_invited }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-sm-4 col-md-2">
+        <div class="card-custom p-2.5 p-sm-3 text-center h-100">
+            <div class="text-success small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Đã đồng ý</div>
+            <div class="fs-4 fw-bold text-success mt-1">{{ stats.accepted }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-sm-4 col-md-2">
+        <div class="card-custom p-2.5 p-sm-3 text-center h-100">
+            <div class="text-warning small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Chờ phản hồi</div>
+            <div class="fs-4 fw-bold text-warning mt-1">{{ stats.pending }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-sm-4 col-md-2">
+        <div class="card-custom p-2.5 p-sm-3 text-center h-100">
+            <div class="text-secondary small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Từ chối</div>
+            <div class="fs-4 fw-bold text-secondary mt-1">{{ stats.declined }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-sm-4 col-md-2">
+        <div class="card-custom p-2.5 p-sm-3 text-center h-100">
+            <div class="text-dark small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Đã quét mặt</div>
+            <div class="fs-4 fw-bold text-dark mt-1">{{ stats.checked_in }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-sm-4 col-md-2">
+        {% if stats.late_count > 0 %}
+        <div class="card-custom p-2.5 p-sm-3 text-center h-100 border-danger-subtle bg-danger-subtle bg-opacity-25">
+            <div class="text-danger small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Đi trễ</div>
+            <div class="fs-4 fw-bold text-danger mt-1">{{ stats.late_count }}</div>
+        </div>
+        {% else %}
+        <div class="card-custom p-2.5 p-sm-3 text-center h-100">
+            <div class="text-danger small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Đi trễ</div>
+            <div class="fs-4 fw-bold text-danger mt-1">{{ stats.late_count }}</div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Cột trái (8 cols): Thêm người & Danh Sách Điểm Danh -->
+    <div class="col-lg-8">
+        <!-- Box 1: Thêm thành viên -->
+        <div class="card-custom p-4 mb-4 border-0 shadow-sm" style="border-radius: 16px;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                <h6 class="fw-bold mb-0 text-dark" style="font-size: 1.05rem;">
+                    Mời Thành Viên Vào Cuộc Họp
+                </h6>
+                {% if booking.status == 'Duyệt' and available_users %}
+                <div class="position-relative" style="min-width: 230px;">
+                    <i class="bi bi-search text-muted position-absolute top-50 translate-middle-y ms-2.5" style="font-size: 0.8rem;"></i>
+                    <input type="text" id="inviteUserSearch" class="form-control form-control-sm ps-4" placeholder="Tìm người để mời..." style="border-radius: 8px; font-size: 0.82rem;">
+                </div>
+                {% endif %}
+            </div>
+            <p class="text-muted small mb-3">
+                Thành viên được chọn sẽ nhận thông báo để bấm <strong>Đồng ý (Accept)</strong> trước khi được cấp quyền quét mặt ở cửa.
+            </p>
+
+            {% if booking.status == 'Duyệt' %}
+            <form method="post" action="{% url 'booking_add_participants' booking.id %}">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <div class="border rounded-3 p-3 bg-light" style="max-height: 200px; overflow-y: auto;">
+                        <div class="row g-2" id="inviteUserList">
+                            {% for u in available_users %}
+                            <div class="col-md-6 invite-user-item"
+                                data-fullname="{{ u.fullname|lower }}"
+                                data-username="{{ u.username|lower }}"
+                                data-email="{{ u.email|lower }}">
+                                <div class="bg-white p-2.5 ps-3 rounded-2 border d-flex align-items-center justify-content-between">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input" type="checkbox" name="user_ids" value="{{ u.id }}" id="u-{{ u.id }}">
+                                        <label class="form-check-label small cursor-pointer" for="u-{{ u.id }}">
+                                            <strong>{{ u.fullname }}</strong>
+                                            <span class="text-muted">(@{{ u.username }})</span>
+                                        </label>
+                                    </div>
+                                    {% if u.face_enrolled %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle py-0.5 px-1.5" style="font-size: 0.68rem;">Face ID</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% empty %}
+                            <div class="col-12 text-muted small py-2 text-center">
+                                Toàn bộ thành viên trong công ty đã được mời vào cuộc họp này.
+                            </div>
+                            {% endfor %}
+                            <div class="col-12 text-muted small py-2 text-center d-none" id="inviteUserNoMatch">
+                                Không tìm thấy thành viên nào phù hợp với từ khóa.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-end">
+                    {% if available_users %}
+                    <button type="submit" class="btn btn-primary btn-sm px-3" style="border-radius: 8px;">
+                        Gửi lời mời
+                    </button>
+                    {% else %}
+                    <button type="submit" class="btn btn-primary btn-sm px-3" disabled style="border-radius: 8px;">
+                        Gửi lời mời
+                    </button>
+                    {% endif %}
+                </div>
+            </form>
+            {% else %}
+            <div class="alert alert-secondary py-2 small mb-0 rounded-2">
+                Chức năng mời thành viên sẽ mở khóa ngay khi Admin phê duyệt đơn.
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Box 2: Danh Sách Điểm Danh & Trễ -->
+        <div class="card-custom overflow-hidden mb-4 border-0 shadow-sm" style="border-radius: 16px;">
+            <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2 bg-white">
+                <div>
+                    <h6 class="fw-bold mb-0 text-dark" style="font-size: 1.05rem;">
+                        Danh Sách Thành Viên &amp; Điểm Danh Quét Mặt
+                    </h6>
+                    <small class="text-muted">
+                        Ân hạn trễ: <strong>{{ booking.late_grace_minutes }} phút</strong>
+                        sau {{ booking.start_at|date:"H:i" }}
+                    </small>
+                </div>
+                <div class="position-relative" style="min-width: 240px;">
+                    <i class="bi bi-search text-muted position-absolute top-50 translate-middle-y ms-2.5" style="font-size: 0.8rem;"></i>
+                    <input type="text" id="participantTableSearch" class="form-control form-control-sm ps-4" placeholder="Tìm người tham dự..." style="border-radius: 8px; font-size: 0.82rem;">
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-custom align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Thành viên</th>
+                            <th>Xác nhận</th>
+                            <th>Quét vào</th>
+                            <th>Quét ra</th>
+                            <th class="text-center">Đánh giá</th>
+                            <th class="text-end pe-3">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="participantTableBody">
+                        {% for row in participant_rows %}
+                        {% with p=row.participant log=row.log %}
+                        <tr class="participant-row {{ log.is_late|yesno:'table-danger-subtle,' }}"
+                            data-fullname="{{ p.user.fullname|lower }}"
+                            data-username="{{ p.user.username|lower }}"
+                            data-email="{{ p.user.email|lower }}">
+                            <td class="ps-3">
+                                <div class="fw-bold text-dark">
+                                    {{ p.user.fullname }}
+                                    {% if p.role == 'HOST' %}
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill py-0.5 px-2 ms-1" style="font-size: 0.68rem;">Chủ trì</span>
+                                    {% endif %}
+                                </div>
+                                <div class="text-muted small">@{{ p.user.username }}</div>
+                            </td>
+                            <td>
+                                {% if p.invite_status == 'ACCEPTED' %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1" style="font-size: 0.74rem;">Đã đồng ý</span>
+                                {% elif p.invite_status == 'DECLINED' %}
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2.5 py-1" style="font-size: 0.74rem;">Từ chối</span>
+                                {% else %}
+                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-1" style="font-size: 0.74rem;">Chờ phản hồi</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if log and log.check_in_at %}
+                                    {% if log.is_late %}
+                                    <div class="fw-bold text-danger" style="font-size: 0.84rem;">
+                                        {{ log.check_in_at|date:"H:i:s d/m" }}
+                                    </div>
+                                    {% else %}
+                                    <div class="fw-bold text-success" style="font-size: 0.84rem;">
+                                        {{ log.check_in_at|date:"H:i:s d/m" }}
+                                    </div>
+                                    {% endif %}
+                                    <div class="text-muted small" style="font-size: 0.72rem;">
+                                        Khớp: {{ log.similarity|floatformat:2 }}
+                                    </div>
+                                {% else %}
+                                <span class="text-muted small">Chưa vào</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if log and log.check_out_at %}
+                                <div class="text-secondary small fw-semibold">
+                                    {{ log.check_out_at|date:"H:i:s d/m" }}
+                                </div>
+                                {% if log.duration_minutes is not None %}
+                                <div class="text-muted small" style="font-size: 0.72rem;">
+                                    Ở lại: {{ log.duration_minutes }}p
+                                </div>
+                                {% endif %}
+                                {% elif log and log.check_in_at %}
+                                <span class="badge bg-info-subtle text-info border border-info-subtle" style="font-size: 0.7rem;">Trong phòng</span>
+                                {% else %}
+                                <span class="text-muted small">-</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                {% if log and log.check_in_at %}
+                                    {% if log.is_late %}
+                                    <span class="badge bg-danger rounded-pill px-2 py-1 shadow-sm">
+                                        Trễ {{ log.late_minutes }}p
+                                    </span>
+                                    {% else %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1">
+                                        Đúng giờ
+                                    </span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="badge bg-light text-muted border rounded-pill px-2">Vắng mặt</span>
+                                {% endif %}
+                                {% if log and log.reason %}
+                                <div class="text-muted mt-1" style="font-size: 0.72rem; max-width: 180px; margin: 0 auto;">
+                                    {{ log.reason }}
+                                </div>
+                                {% elif p.decline_reason %}
+                                <div class="text-muted mt-1" style="font-size: 0.72rem; max-width: 180px; margin: 0 auto;">
+                                    [Từ chối] {{ p.decline_reason }}
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4 nowrap">
+                                <div class="d-inline-flex gap-1.5">
+                                    <button type="button"
+                                        class="btn btn-outline-secondary btn-sm btn-show-invite-link"
+                                        data-invite-path="{% url 'meeting_invite_respond' p.invite_token %}"
+                                        data-member-name="{{ p.user.fullname }}"
+                                        data-member-user="{{ p.user.username }}"
+                                        title="Xem & sao chép link xác nhận">
+                                        Link
+                                    </button>
+                                    {% if p.role != 'HOST' %}
+                                    <form method="post"
+                                        action="{% url 'booking_remove_participant' booking.id p.id %}"
+                                        class="d-inline m-0"
+                                        onsubmit="if(!confirm('Xóa thành viên này khỏi cuộc họp?')) return false; this.querySelector('button').disabled=true; return true;">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Xóa">
+                                            Xóa
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endwith %}
+                        {% endfor %}
+                        <tr id="participantTableNoMatch" class="d-none">
+                            <td colspan="6" class="text-center text-muted py-4 small">
+                                Không tìm thấy thành viên tham dự nào khớp với từ khóa tìm kiếm.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cột phải (4 cols): Cảnh báo Người Lạ & Cửa -->
+    <div class="col-lg-4">
+        <div class="card-custom p-4 border-0 shadow-sm" style="border-radius: 16px;">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0 text-dark" style="font-size: 1.05rem;">
+                    Sự Kiện Cửa &amp; Người Lạ
+                </h6>
+                <span class="badge bg-light text-secondary border">{{ access_events|length }}</span>
+            </div>
+            <p class="text-muted small mb-3">
+                Ảnh chụp camera ở cửa khi có người quét mặt xác thực vào phòng:
+            </p>
+
+            <div class="d-flex flex-column gap-3">
+                {% for ev in access_events %}
+                <div class="p-3 rounded-3 border bg-white shadow-none">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            {% if ev.result == 'UNKNOWN_FACE' %}
+                            <div class="fw-bold text-danger" style="font-size: 0.88rem;">
+                                {% if ev.matched_user %}
+                                    {{ ev.matched_user.fullname }}
+                                {% else %}
+                                    Người lạ (Chưa định danh)
+                                {% endif %}
+                            </div>
+                            {% else %}
+                            <div class="fw-bold text-dark" style="font-size: 0.88rem;">
+                                {% if ev.matched_user %}
+                                    {{ ev.matched_user.fullname }}
+                                {% else %}
+                                    Người lạ (Chưa định danh)
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                            <div class="text-muted small" style="font-size: 0.74rem;">
+                                {{ ev.created_at|date:"H:i:s d/m" }}
+                            </div>
+                        </div>
+                        {% if ev.result == 'GRANTED' %}
+                        <span class="badge bg-success" style="font-size: 0.68rem;">
+                            {{ ev.get_result_display|truncatechars:18 }}
+                        </span>
+                        {% else %}
+                        <span class="badge bg-secondary" style="font-size: 0.68rem;">
+                            {{ ev.get_result_display|truncatechars:18 }}
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    {% if ev.snapshot_url %}
+                    <div class="my-2 text-center">
+                        <img src="{{ ev.snapshot_url }}" class="img-fluid rounded border" style="max-height: 140px; object-fit: cover;" alt="Ảnh camera">
+                    </div>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <div class="text-center text-muted py-4 small">
+                    Chưa có sự kiện cửa nào được ghi nhận.
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal hiển thị & sao chép Link phản hồi lời mời -->
+<div class="modal fade" id="inviteLinkModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius: 16px;">
+            <div class="modal-header border-bottom-0 pb-1 pt-4 px-4">
+                <h6 class="modal-title fw-bold text-dark" style="font-size: 1.05rem;">
+                    Đường dẫn phản hồi lời mời họp
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body px-4 pt-2 pb-4">
+                <p class="text-muted small mb-2">
+                    Gửi đường dẫn này cho <strong class="text-dark" id="modalInviteMemberName"></strong>. Khi nhấn vào, người nhận sẽ xác thực tài khoản và vào thẳng trang xác nhận cuộc họp:
+                </p>
+                <div class="input-group">
+                    <input type="text" id="modalInviteLinkInput" class="form-control form-control-sm bg-light text-dark" readonly style="border-radius: 8px 0 0 8px; font-size: 0.84rem; height: 38px;">
+                    <button type="button" id="btnCopyInviteLink" class="btn btn-primary btn-sm px-3 fw-semibold" style="border-radius: 0 8px 8px 0;">
+                        <i class="bi bi-clipboard me-1"></i>Sao chép
+                    </button>
+                </div>
+                <div id="copySuccessHint" class="text-success small mt-2 d-none" style="font-size: 0.78rem;">
+                    <i class="bi bi-check-circle-fill me-1"></i>Đã sao chép đường dẫn vào khay nhớ tạm!
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function () {
+        function normalizeText(str) {
+            return (str || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd')
+                .trim();
+        }
+
+        function getSearchHaystack(el) {
+            var fn = el.getAttribute('data-fullname') || '';
+            var un = el.getAttribute('data-username') || '';
+            var em = el.getAttribute('data-email') || '';
+            return normalizeText(fn + ' ' + un + ' @' + un + ' ' + em);
+        }
+
+        // 1. Tìm kiếm danh sách người để mời (Box 1)
+        var inviteSearch = document.getElementById('inviteUserSearch');
+        if (inviteSearch) {
+            var inviteItems = document.querySelectorAll('.invite-user-item');
+            var inviteNoMatch = document.getElementById('inviteUserNoMatch');
+            inviteSearch.addEventListener('input', function () {
+                var kw = normalizeText(inviteSearch.value);
+                var visibleCount = 0;
+                inviteItems.forEach(function (el) {
+                    var matched = !kw || getSearchHaystack(el).indexOf(kw) !== -1;
+                    el.classList.toggle('d-none', !matched);
+                    if (matched) visibleCount++;
+                });
+                if (inviteNoMatch && inviteItems.length > 0) {
+                    inviteNoMatch.classList.toggle('d-none', visibleCount > 0);
+                }
+            });
+        }
+
+        // 2. Tìm kiếm danh sách người tham dự trong bảng (Box 2)
+        var tableSearch = document.getElementById('participantTableSearch');
+        if (tableSearch) {
+            var tableRows = document.querySelectorAll('.participant-row');
+            var tableNoMatch = document.getElementById('participantTableNoMatch');
+            tableSearch.addEventListener('input', function () {
+                var kw = normalizeText(tableSearch.value);
+                var visibleCount = 0;
+                tableRows.forEach(function (row) {
+                    var matched = !kw || getSearchHaystack(row).indexOf(kw) !== -1;
+                    row.classList.toggle('d-none', !matched);
+                    if (matched) visibleCount++;
+                });
+                if (tableNoMatch && tableRows.length > 0) {
+                    tableNoMatch.classList.toggle('d-none', visibleCount > 0);
+                }
+            });
+        }
+
+        // 3. Hiển thị Modal đường dẫn & Sao chép nhanh
+        var modalEl = document.getElementById('inviteLinkModal');
+        var memberNameEl = document.getElementById('modalInviteMemberName');
+        var linkInputEl = document.getElementById('modalInviteLinkInput');
+        var copyBtn = document.getElementById('btnCopyInviteLink');
+        var copyHint = document.getElementById('copySuccessHint');
+        var copyTimer = null;
+
+        document.querySelectorAll('.btn-show-invite-link').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var path = btn.getAttribute('data-invite-path') || '';
+                var name = btn.getAttribute('data-member-name') || '';
+                var user = btn.getAttribute('data-member-user') || '';
+                var label = user ? (name + ' (@' + user + ')') : name;
+                var fullUrl = window.location.origin + path;
+
+                if (memberNameEl) memberNameEl.textContent = label;
+                if (linkInputEl) linkInputEl.value = fullUrl;
+                if (copyHint) copyHint.classList.add('d-none');
+                if (copyBtn) {
+                    copyBtn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Sao chép';
+                }
+
+                if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+                    var bsModal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+                    bsModal.show();
+                    setTimeout(function () {
+                        if (linkInputEl) {
+                            linkInputEl.focus();
+                            linkInputEl.select();
+                        }
+                    }, 200);
+                }
+            });
+        });
+
+        if (copyBtn && linkInputEl) {
+            copyBtn.addEventListener('click', function () {
+                var textToCopy = linkInputEl.value;
+                var onCopied = function () {
+                    copyBtn.innerHTML = '<i class="bi bi-check2 me-1"></i>Đã chép';
+                    if (copyHint) copyHint.classList.remove('d-none');
+                    if (copyTimer) clearTimeout(copyTimer);
+                    copyTimer = setTimeout(function () {
+                        copyBtn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Sao chép';
+                    }, 2500);
+                };
+
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(textToCopy).then(onCopied).catch(function () {
+                        linkInputEl.select();
+                        document.execCommand('copy');
+                        onCopied();
+                    });
+                } else {
+                    linkInputEl.select();
+                    document.execCommand('copy');
+                    onCopied();
+                }
+            });
+        }
+    })();
+</script>
+{% endblock %}

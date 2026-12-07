@@ -1,0 +1,258 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Quét Khuôn Mặt 3 Góc - SpaceBook IoT</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        body {
+            background: #f8fafc;
+            color: #0f172a;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+        }
+        .mobile-shell {
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 16px 14px 36px;
+        }
+        .step-pill {
+            flex: 1;
+            text-align: center;
+            padding: 8px 6px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: #64748b;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .step-pill.active {
+            border-color: #2563eb;
+            background: #eff6ff;
+            color: #1d4ed8;
+        }
+        .step-pill.done {
+            border-color: #10b981;
+            background: #ecfdf5;
+            color: #047857;
+        }
+        .camera-stage {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 3 / 4;
+            max-height: 410px;
+            background: #0f172a;
+            border-radius: 18px;
+            overflow: hidden;
+            border: 2px solid #e2e8f0;
+        }
+        .camera-stage video,
+        .camera-stage img.preview-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .camera-stage video {
+            transform: scaleX(-1);
+        }
+        .face-oval-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .face-oval {
+            width: 62%;
+            height: 68%;
+            border: 2.5px dashed rgba(255, 255, 255, 0.85);
+            border-radius: 50% 50% 48% 48%;
+            box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.32);
+        }
+        .guide-banner {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            background: rgba(15, 23, 42, 0.78);
+            color: #ffffff;
+            border-radius: 12px;
+            padding: 8px 12px;
+            font-size: 0.84rem;
+            text-align: center;
+            backdrop-filter: blur(4px);
+            z-index: 3;
+        }
+        .thumb-card {
+            flex: 1;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #ffffff;
+            padding: 6px;
+            text-align: center;
+            cursor: pointer;
+        }
+        .thumb-card.active {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+        }
+        .thumb-box {
+            height: 76px;
+            border-radius: 8px;
+            background: #f1f5f9;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .thumb-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+    </style>
+</head>
+<body>
+<div class="mobile-shell">
+    <!-- Top Header -->
+    <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+        <div class="d-flex align-items-center gap-2">
+            <div class="bg-dark text-white rounded-3 d-flex align-items-center justify-content-center" style="width: 34px; height: 34px;">
+                <i class="bi bi-cpu-fill"></i>
+            </div>
+            <div>
+                <div class="fw-bold" style="font-size: 0.95rem; line-height: 1.2;">SpaceBook Face ID</div>
+                {% if target_user %}
+                <div class="text-muted" style="font-size: 0.75rem;">{{ target_user.fullname|default:target_user.username }} (@{{ target_user.username }})</div>
+                {% endif %}
+            </div>
+        </div>
+        <span class="badge bg-light text-secondary border">3 Góc Khuôn Mặt</span>
+    </div>
+
+    {% if expired %}
+    <div class="card border-0 shadow-sm p-4 text-center rounded-4 mt-4">
+        <div class="text-danger fs-1 mb-2"><i class="bi bi-qr-code"></i></div>
+        <h5 class="fw-bold">Mã QR đã hết hạn hoặc không hợp lệ</h5>
+        <p class="text-muted small mb-0">Vui lòng quay lại trang <strong>Face ID</strong> trên máy tính và bấm <strong>Tạo mã QR quét mặt</strong> mới.</p>
+    </div>
+    {% elif completed %}
+    <div class="card border-0 shadow-sm p-4 text-center rounded-4 mt-4">
+        <div class="text-success fs-1 mb-2"><i class="bi bi-check-circle-fill"></i></div>
+        <h5 class="fw-bold text-success">Đã hoàn tất đăng ký Face ID!</h5>
+        <p class="text-muted small mb-0">Hồ sơ khuôn mặt 3 góc của bạn đã được lưu. Bạn có thể quay lại màn hình máy tính.</p>
+    </div>
+    {% else %}
+    <!-- Step Progress -->
+    <div class="d-flex gap-2 mb-3">
+        <div class="step-pill active" id="stepPillFront" data-step="front">1. Chính diện</div>
+        <div class="step-pill" id="stepPillLeft" data-step="left">2. Quay trái</div>
+        <div class="step-pill" id="stepPillRight" data-step="right">3. Quay phải</div>
+    </div>
+
+    <!-- Camera / Preview Stage -->
+    <div class="camera-stage mb-3" id="cameraStage">
+        <div class="guide-banner" id="guideBanner">
+            <div class="fw-bold" id="guideTitle">Bước 1/3: Nhìn thẳng vào Camera</div>
+            <div style="font-size: 0.76rem; opacity: 0.9;" id="guideSub">Giữ khuôn mặt nằm gọn trong khung oval và đủ ánh sáng</div>
+        </div>
+
+        <video id="liveVideo" autoplay playsinline muted class="d-none"></video>
+        <img id="capturedPreview" class="preview-img d-none" alt="Ảnh đã chụp">
+
+        <div id="nativeCameraPlaceholder" class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white px-4 text-center">
+            <i class="bi bi-camera-fill fs-1 mb-2 opacity-75"></i>
+            <div class="fw-semibold mb-1" id="nativePromptTitle">Sẵn sàng mở Camera trước</div>
+            <div class="small opacity-75" id="nativePromptHint">
+                Bấm nút bên dưới để mở camera điện thoại chụp góc mặt hiện tại.
+            </div>
+        </div>
+
+        <div class="face-oval-overlay d-none" id="ovalOverlay">
+            <div class="face-oval"></div>
+        </div>
+    </div>
+
+    <!-- Step Feedback Alert -->
+    <div id="stepFeedback" class="alert d-none py-2 px-3 small mb-3" style="border-radius: 10px;"></div>
+
+    <!-- Camera Controls -->
+    <div class="d-grid gap-2 mb-3">
+        <button type="button" id="btnCaptureLive" class="btn btn-primary btn-lg fw-semibold d-none" style="border-radius: 12px;">
+            <i class="bi bi-camera-fill me-2"></i><span id="btnCaptureLiveLabel">Chụp ảnh Chính diện</span>
+        </button>
+
+        <label for="nativeFileInput" id="btnCaptureNative" class="btn btn-primary btn-lg fw-semibold mb-0" style="border-radius: 12px; cursor: pointer;">
+            <i class="bi bi-camera-fill me-2"></i><span id="btnCaptureNativeLabel">Mở Camera chụp Chính diện</span>
+        </label>
+        <input type="file" id="nativeFileInput" accept="image/*" capture="user" class="d-none">
+
+        <div class="d-flex gap-2">
+            <button type="button" id="btnRetakeStep" class="btn btn-outline-secondary btn-sm flex-fill d-none" style="border-radius: 10px;">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Chụp lại bước này
+            </button>
+            <button type="button" id="btnToggleCameraMode" class="btn btn-outline-secondary btn-sm flex-fill d-none" style="border-radius: 10px;">
+                Dùng Camera điện thoại
+            </button>
+        </div>
+    </div>
+
+    <!-- 3 Captured Thumbnails -->
+    <div class="d-flex gap-2 mb-3">
+        <div class="thumb-card active" data-step="front" id="thumbCardFront">
+            <div class="thumb-box mb-1" id="thumbBoxFront">
+                <i class="bi bi-person text-secondary fs-4"></i>
+            </div>
+            <div class="fw-semibold" style="font-size: 0.72rem;">1. Chính diện</div>
+            <div class="text-muted" style="font-size: 0.68rem;" id="thumbBadgeFront">Chưa chụp</div>
+        </div>
+        <div class="thumb-card" data-step="left" id="thumbCardLeft">
+            <div class="thumb-box mb-1" id="thumbBoxLeft">
+                <i class="bi bi-arrow-left text-secondary fs-4"></i>
+            </div>
+            <div class="fw-semibold" style="font-size: 0.72rem;">2. Quay trái</div>
+            <div class="text-muted" style="font-size: 0.68rem;" id="thumbBadgeLeft">Chưa chụp</div>
+        </div>
+        <div class="thumb-card" data-step="right" id="thumbCardRight">
+            <div class="thumb-box mb-1" id="thumbBoxRight">
+                <i class="bi bi-arrow-right text-secondary fs-4"></i>
+            </div>
+            <div class="fw-semibold" style="font-size: 0.72rem;">3. Quay phải</div>
+            <div class="text-muted" style="font-size: 0.68rem;" id="thumbBadgeRight">Chưa chụp</div>
+        </div>
+    </div>
+
+    <!-- Submit All 3 Angles -->
+    <button type="button" id="btnSubmitAll" class="btn btn-dark btn-lg w-100 fw-semibold d-none" style="border-radius: 12px;">
+        <i class="bi bi-cloud-check-fill me-2"></i>Hoàn tất &amp; Lưu Face ID
+    </button>
+
+    <!-- Success Screen -->
+    <div id="mobileSuccessCard" class="card border-0 shadow-sm p-4 text-center rounded-4 d-none mt-3">
+        <div class="text-success fs-1 mb-2"><i class="bi bi-check-circle-fill"></i></div>
+        <h5 class="fw-bold text-success">Đăng ký Face ID thành công!</h5>
+        <p class="text-muted small mb-2" id="mobileSuccessDetail"></p>
+        <div class="small text-secondary">Trang trên máy tính sẽ tự động cập nhật trong giây lát.</div>
+    </div>
+
+    <div id="mobileConfig"
+         data-submit-url="{% url 'mobile_face_enroll' token %}"
+         data-check-url="{% url 'mobile_face_check_pose' token %}"
+         class="d-none"></div>
+    {% endif %}
+</div>
+
+{% if not expired and not completed %}
+<script src="{% static 'js/face_enroll_mobile.js' %}"></script>
+{% endif %}
+</body>
+</html>

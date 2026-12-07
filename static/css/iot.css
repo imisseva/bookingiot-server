@@ -1,0 +1,51 @@
+/* IoT Refined Styles (Minimalist & Professional) */
+.device-tile {
+    background: #ffffff;
+    border: 1px solid var(--sb-border);
+    border-radius: var(--sb-radius);
+    padding: 1rem;
+    transition: all 0.15s ease;
+    position: relative;
+}
+
+.device-tile.active {
+    border-color: var(--sb-dark);
+    background: #ffffff;
+    box-shadow: var(--sb-shadow-xs);
+}
+
+.device-tile-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--sb-radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    margin-bottom: 0.65rem;
+    background: #f8fafc;
+    color: var(--sb-muted);
+    border: 1px solid var(--sb-border);
+}
+
+.device-tile.active .device-tile-icon {
+    background: var(--sb-dark);
+    color: #ffffff;
+    border-color: var(--sb-dark);
+}
+
+/* Metric Stat Box */
+.metric-card {
+    background: #ffffff;
+    border: 1px solid var(--sb-border);
+    border-radius: var(--sb-radius);
+    padding: 1rem 1.15rem;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.slider-custom {
+    accent-color: var(--sb-dark);
+    height: 5px;
+}

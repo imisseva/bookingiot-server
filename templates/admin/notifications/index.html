@@ -1,0 +1,910 @@
+{% extends 'base.html' %}
+
+{% block title %}Hàng đợi Thông báo & Email - SpaceBook Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+    .redis-pulse-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+        background-color: #10b981;
+    }
+    .redis-pulse-dot.is-running {
+        background-color: #2563eb;
+        box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.65);
+        animation: redisPulse 1.4s infinite;
+    }
+    @keyframes redisPulse {
+        0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.55); }
+        70% { box-shadow: 0 0 0 7px rgba(37, 99, 235, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+    .recipient-pick-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.55rem 0.75rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 9px;
+        background: #ffffff;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+    .recipient-pick-item:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+    }
+    .recipient-pick-item.is-selected {
+        background: #eff6ff;
+        border-color: #93c5fd;
+    }
+    .recipient-pick-item.is-disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+        background: #f8fafc;
+    }
+    .bp-recipient-row {
+        padding: 0.55rem 0.65rem;
+        border-radius: 8px;
+        border: 1px solid #f1f5f9;
+        background: #f8fafc;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .bp-recipient-row.is-processing {
+        background: #eff6ff;
+        border-color: #bfdbfe;
+    }
+    .bp-recipient-row.is-sent {
+        background: #ffffff;
+        border-color: #e2e8f0;
+    }
+    .bp-recipient-row.is-failed {
+        background: #fff1f2;
+        border-color: #fecdd3;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
+    <div>
+        <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">Hàng Đợi Thông Báo &amp; Email</h2>
+        <div class="text-muted small mt-1">Quản lý hàng đợi gửi email và theo dõi tiến trình gửi theo thời gian thực</div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3 py-2" data-bs-toggle="modal" data-bs-target="#broadcastEmailModal">
+            <i class="bi bi-envelope-paper-fill"></i>
+            <span>Gửi thông báo Email</span>
+        </button>
+    </div>
+</div>
+
+<!-- Stats Overview Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5">
+            <div class="text-muted small fw-medium">Tổng số thông báo</div>
+            <div class="fs-4 fw-bold text-dark mt-1" id="statTotal">{{ stats.total }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5">
+            <div class="text-muted small fw-medium">Đã gửi thành công</div>
+            <div class="fs-4 fw-bold text-success mt-1" id="statSent">{{ stats.sent }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5">
+            <div class="text-muted small fw-medium">Đang trong hàng đợi</div>
+            <div class="fs-4 fw-bold text-secondary mt-1" id="statPending">{{ stats.pending }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5">
+            <div class="text-muted small fw-medium">Thất bại / Lỗi</div>
+            <div class="fs-4 fw-bold text-danger mt-1" id="statFailed">{{ stats.failed }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Giao diện 2 cột: Bảng Hàng đợi (Trái) + Tiến trình Redis (Phải) -->
+<div class="row g-4 align-items-start">
+    <!-- CỘT TRÁI: Bộ lọc & Danh sách hàng đợi -->
+    <div class="col-12 col-xl-8">
+        <div class="card-custom p-3 mb-3">
+            <form method="get" class="row g-2 align-items-center m-0">
+                <div class="col-sm-6 col-md-5">
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="">-- Tất cả trạng thái --</option>
+                        {% for st_val, st_lbl in status_choices %}
+                        {% if current_status == st_val %}
+                        <option value="{{ st_val }}" selected>{{ st_lbl }}</option>
+                        {% else %}
+                        <option value="{{ st_val }}">{{ st_lbl }}</option>
+                        {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-sm-6 col-md-5 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm px-3">Lọc</button>
+                    <a href="{% url 'admin_notifications_queue' %}" class="btn btn-outline-secondary btn-sm">Đặt lại</a>
+                </div>
+            </form>
+        </div>
+
+        <div class="card-custom overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-custom align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4 nowrap">#ID</th>
+                            <th class="nowrap">Người nhận</th>
+                            <th>Tiêu đề &amp; Nội dung</th>
+                            <th class="nowrap">Phân loại</th>
+                            <th class="text-center nowrap">Trạng thái</th>
+                            <th class="nowrap">Thời gian</th>
+                            <th class="text-end pe-4 nowrap">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="queueTableBody">
+                        {% for item in items %}
+                        <tr id="queue-row-{{ item.id }}">
+                            <td class="ps-4 fw-medium text-muted nowrap" style="font-size: 0.82rem;">#{{ item.id }}</td>
+                            <td class="nowrap">
+                                <div class="fw-semibold text-dark">
+                                    {% if item.recipient %}{{ item.recipient.fullname }}{% else %}<span class="text-muted">Hệ thống</span>{% endif %}
+                                </div>
+                                <div class="text-muted small" style="font-size: 0.75rem;">{{ item.recipient_email|default:'N/A' }}</div>
+                            </td>
+                            <td>
+                                <div class="fw-medium text-dark text-truncate" style="max-width: 280px;">{{ item.subject }}</div>
+                                <div class="text-muted small text-break text-truncate" style="font-size: 0.78rem; max-width: 280px;">{{ item.message|truncatechars:70 }}</div>
+                                <div id="queue-error-{{ item.id }}" class="small text-danger mt-1 text-break {% if not item.error_message %}d-none{% endif %}" style="font-size: 0.75rem; max-width: 280px;">
+                                    {% if item.error_message %}Lỗi: {{ item.error_message }}{% endif %}
+                                </div>
+                            </td>
+                            <td class="nowrap">
+                                <span class="badge bg-light text-dark border">{{ item.get_notification_type_display }}</span>
+                            </td>
+                            <td class="text-center nowrap" id="queue-status-{{ item.id }}">
+                                {% if item.status == 'SENT' %}
+                                <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đã gửi</span>
+                                {% elif item.status == 'PENDING' %}
+                                <span class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Chờ xử lý</span>
+                                {% elif item.status == 'PROCESSING' %}
+                                <span class="status-pill status-pill-info"><span class="status-pill-dot"></span>Đang gửi</span>
+                                {% else %}
+                                <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Thất bại</span>
+                                {% endif %}
+                            </td>
+                            <td class="small text-secondary nowrap" style="font-size: 0.78rem;" id="queue-time-{{ item.id }}">
+                                <div>Tạo: {{ item.created_at|date:"H:i d/m" }}</div>
+                                {% if item.sent_at %}
+                                <div class="text-success">Gửi: {{ item.sent_at|date:"H:i d/m" }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4 nowrap" id="queue-action-{{ item.id }}">
+                                {% if item.status == 'FAILED' or item.status == 'PENDING' %}
+                                <form method="post" action="{% url 'admin_notification_retry' item.id %}" class="d-inline m-0">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm" title="Gửi lại">
+                                        Thử lại
+                                    </button>
+                                </form>
+                                {% else %}
+                                <span class="text-muted small">Hoàn tất</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr id="queueEmptyRow">
+                            <td colspan="7" class="text-center text-muted py-4 fst-italic">Chưa có thông báo nào trong hàng đợi.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="pb-3">
+                {% include 'includes/pagination.html' %}
+            </div>
+        </div>
+    </div>
+
+    <!-- CỘT PHẢI: Bảng Tiến trình Gửi Mail từ Redis -->
+    <div class="col-12 col-xl-4">
+        <div class="card-custom p-3.5" style="position: sticky; top: 74px;">
+            <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-hdd-network-fill text-primary fs-5"></i>
+                    <div>
+                        <div class="fw-bold text-dark" style="font-size: 0.95rem;">Tiến Trình Gửi Mail</div>
+                        <div class="text-muted" style="font-size: 0.72rem;">Cập nhật trực tiếp theo thời gian thực</div>
+                    </div>
+                </div>
+                <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-1.5 py-1 px-2" style="font-size: 0.72rem;">
+                    <span id="redisPulseDot" class="redis-pulse-dot"></span>
+                    <span id="redisStateLabel">Trực tiếp</span>
+                </span>
+            </div>
+
+            <!-- Chọn lô gửi gần đây -->
+            <div id="recentBatchesWrap" class="mb-3 d-none">
+                <label class="form-label text-muted mb-1" style="font-size: 0.74rem;">Phiên gửi gần đây (24h qua)</label>
+                <select id="recentBatchSelect" class="form-select form-select-sm"></select>
+            </div>
+
+            <!-- Trạng thái trống chưa có phiên gửi -->
+            <div id="batchEmptyState" class="text-center py-4 px-2">
+                <div class="mx-auto mb-2 d-flex align-items-center justify-content-center rounded-circle bg-light border" style="width: 48px; height: 48px;">
+                    <i class="bi bi-send-check text-secondary fs-5"></i>
+                </div>
+                <div class="fw-semibold text-dark mb-1" style="font-size: 0.9rem;">Chưa có phiên gửi hàng loạt</div>
+                <p class="text-muted small mb-3" style="font-size: 0.8rem;">
+                    Nhấn nút <strong>Gửi thông báo Email</strong> trên thanh tiêu đề để soạn nội dung và theo dõi tiến trình gửi thời gian thực tại đây.
+                </p>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#broadcastEmailModal">
+                    <i class="bi bi-plus-circle me-1"></i>Soạn thông báo mới
+                </button>
+            </div>
+
+            <!-- Nội dung chi tiết tiến trình của phiên đang chọn -->
+            <div id="batchActiveContent" class="d-none">
+                <div class="p-2.5 rounded-3 border bg-light mb-3" style="padding: 0.7rem 0.85rem;">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <div class="fw-semibold text-dark text-break" style="font-size: 0.88rem;" id="bpSubject">-</div>
+                        <span id="bpStatusBadge" class="badge bg-secondary-subtle text-secondary border nowrap">Chờ xử lý</span>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-between gap-1 text-muted" style="font-size: 0.72rem;">
+                        <span>Mã phiên: <code id="bpRedisKey" class="text-primary">-</code></span>
+                        <span id="bpCreatedAt">-</span>
+                    </div>
+                </div>
+
+                <!-- Thanh phần trăm tiến trình -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-baseline mb-1">
+                        <span class="small fw-semibold text-dark" id="bpCountSummary">Đã xử lý 0 / 0 email</span>
+                        <span class="fw-bold text-primary" style="font-size: 1.15rem;" id="bpPercentText">0%</span>
+                    </div>
+                    <div class="progress" style="height: 10px; border-radius: 999px; background-color: #e2e8f0;">
+                        <div id="bpProgressBar" class="progress-bar bg-primary progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%; border-radius: 999px;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                    <div id="bpCurrentBox" class="d-none align-items-center gap-2 mt-2 small text-primary" style="font-size: 0.78rem;">
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span class="text-truncate">Đang gửi: <strong id="bpCurrentRecipient"></strong></span>
+                    </div>
+                    <div id="bpFinishedBox" class="d-none mt-2 small text-muted" style="font-size: 0.75rem;">
+                        <i class="bi bi-check2-all text-success me-1"></i>Hoàn tất lúc: <span id="bpFinishedAt" class="fw-medium text-dark"></span>
+                    </div>
+                </div>
+
+                <!-- 3 ô đếm mini -->
+                <div class="row g-2 mb-3 text-center">
+                    <div class="col-4">
+                        <div class="p-2 rounded border bg-white">
+                            <div class="text-muted" style="font-size: 0.7rem;">Thành công</div>
+                            <div class="fw-bold text-success" id="bpSentCount">0</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded border bg-white">
+                            <div class="text-muted" style="font-size: 0.7rem;">Đang chờ</div>
+                            <div class="fw-bold text-secondary" id="bpPendingCount">0</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded border bg-white">
+                            <div class="text-muted" style="font-size: 0.7rem;">Thất bại</div>
+                            <div class="fw-bold text-danger" id="bpFailedCount">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Danh sách tiến trình từng người nhận -->
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-semibold text-dark" style="font-size: 0.8rem;">Chi tiết từng người nhận</span>
+                        <span class="text-muted" style="font-size: 0.72rem;" id="bpTotalRecipientsLabel">0 người</span>
+                    </div>
+                    <div id="bpItemsList" class="d-flex flex-column gap-1.5" style="max-height: 290px; overflow-y: auto; padding-right: 2px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: Soạn & Gửi Thông Báo Email Cho Người Dùng -->
+<div class="modal fade" id="broadcastEmailModal" tabindex="-1" aria-labelledby="broadcastEmailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius: 14px;">
+            <form method="post" action="{% url 'admin_notification_broadcast' %}" id="broadcastEmailForm">
+                {% csrf_token %}
+                <div class="modal-header border-bottom px-4 py-3">
+                    <div>
+                        <h5 class="modal-title fw-bold text-dark mb-0" id="broadcastEmailModalLabel">
+                            <i class="bi bi-envelope-paper-fill text-primary me-2"></i>Gửi Thông Báo Qua Email
+                        </h5>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+
+                <div class="modal-body px-4 py-3">
+                    <div id="bcFormError" class="alert alert-danger py-2 px-3 small d-none mb-3" style="border-radius: 9px;"></div>
+
+                    <div class="mb-3">
+                        <label for="bcSubjectInput" class="form-label fw-semibold text-dark small mb-1">
+                            Tiêu đề thông báo (Title) <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" name="subject" id="bcSubjectInput" class="form-control" maxlength="255" required placeholder="Nhập tiêu đề email gửi đến người dùng...">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="bcMessageInput" class="form-label fw-semibold text-dark small mb-1">
+                            Nội dung thông báo (Content) <span class="text-danger">*</span>
+                        </label>
+                        <textarea name="message" id="bcMessageInput" rows="4" class="form-control" required placeholder="Nhập nội dung chi tiết thông báo..."></textarea>
+                    </div>
+
+                    <div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <label class="form-label fw-semibold text-dark small mb-0">Chọn người dùng nhận Email</label>
+                            </div>
+                            <div class="form-check form-switch m-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="bcSendAllSwitch" name="send_all" value="1">
+                                <label class="form-check-label fw-semibold small text-dark" for="bcSendAllSwitch" style="cursor: pointer;">
+                                    Gửi tất cả người dùng ({{ emailable_count }})
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Ô tìm kiếm nhanh danh sách người dùng -->
+                        <div class="input-group input-group-sm mb-2">
+                            <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
+                            <input type="text" id="bcRecipientSearch" class="form-control" placeholder="Tìm theo họ tên, username hoặc địa chỉ email...">
+                            <button type="button" class="btn btn-outline-secondary" id="bcClearSearchBtn" title="Xóa tìm kiếm">Xóa</button>
+                        </div>
+
+                        <!-- Danh sách người dùng -->
+                        <div class="p-2 rounded-3 border bg-light" style="max-height: 240px; overflow-y: auto;" id="bcRecipientList">
+                            {% if recipient_users %}
+                            <div class="row g-2">
+                                {% for u in recipient_users %}
+                                <div class="col-12 col-md-6 bc-recipient-col" data-search="{{ u.fullname }} {{ u.username }} {{ u.email|default:'' }}">
+                                    {% if u.email %}
+                                    <label class="recipient-pick-item w-100 mb-0" for="bc-user-{{ u.id }}">
+                                        <input type="checkbox" class="form-check-input m-0 flex-shrink-0 bc-user-cb" id="bc-user-{{ u.id }}" name="recipient_ids" value="{{ u.id }}">
+                                        <div class="user-avatar-circle flex-shrink-0" style="width: 30px; height: 30px; font-size: 0.76rem;">
+                                            {{ u.fullname|slice:":1"|upper }}
+                                        </div>
+                                        <div class="min-w-0 flex-grow-1">
+                                            <div class="fw-semibold text-dark text-truncate" style="font-size: 0.83rem;">{{ u.fullname }}</div>
+                                            <div class="text-muted text-truncate" style="font-size: 0.73rem;">@{{ u.username }} &bull; {{ u.email }}</div>
+                                        </div>
+                                    </label>
+                                    {% else %}
+                                    <div class="recipient-pick-item is-disabled w-100 mb-0">
+                                        <input type="checkbox" class="form-check-input m-0 flex-shrink-0" disabled>
+                                        <div class="user-avatar-circle flex-shrink-0" style="width: 30px; height: 30px; font-size: 0.76rem;">
+                                            {{ u.fullname|slice:":1"|upper }}
+                                        </div>
+                                        <div class="min-w-0 flex-grow-1">
+                                            <div class="fw-semibold text-dark text-truncate" style="font-size: 0.83rem;">{{ u.fullname }}</div>
+                                            <div class="text-danger" style="font-size: 0.72rem;">Chưa cập nhật email</div>
+                                        </div>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <div id="bcNoMatchMsg" class="text-center text-muted small py-3 d-none">
+                                Không tìm thấy người dùng phù hợp từ khóa.
+                            </div>
+                            {% else %}
+                            <div class="text-center text-muted small py-3">
+                                Chưa có tài khoản người dùng nào trong hệ thống.
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-top px-4 py-3 bg-light" style="border-bottom-left-radius: 14px; border-bottom-right-radius: 14px;">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" id="bcSubmitBtn" class="btn btn-primary btn-sm px-4 py-2 d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-send-fill"></i>
+                        <span>Đưa vào hàng đợi &amp; Gửi ngay</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{ active_batch|json_script:"initialBatchData" }}
+{{ recent_batches_summary|json_script:"initialRecentBatches" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var progressApiUrl = "{% url 'admin_notification_batch_progress' %}";
+    var totalEmailable = {{ emailable_count|default:0 }};
+    var currentStatusFilter = "{{ current_status|escapejs }}";
+
+    function normalizeVi(str) {
+        return (str || '')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/đ/g, 'd');
+    }
+
+    function escapeHtml(str) {
+        var div = document.createElement('div');
+        div.textContent = str == null ? '' : String(str);
+        return div.innerHTML;
+    }
+
+    // =========================================================================
+    // 1. XỬ LÝ MODAL CHỌN NGƯỜI NHẬN, TÌM KIẾM & GỬI TẤT CẢ
+    // =========================================================================
+    var sendAllSwitch = document.getElementById('bcSendAllSwitch');
+    var searchInput = document.getElementById('bcRecipientSearch');
+    var clearSearchBtn = document.getElementById('bcClearSearchBtn');
+    var userCheckboxes = Array.prototype.slice.call(document.querySelectorAll('.bc-user-cb'));
+    var recipientCols = Array.prototype.slice.call(document.querySelectorAll('.bc-recipient-col'));
+    var noMatchMsg = document.getElementById('bcNoMatchMsg');
+
+    function syncRecipientSelectionUI() {
+        var checkedCount = 0;
+        userCheckboxes.forEach(function (cb) {
+            var card = cb.closest('.recipient-pick-item');
+            if (cb.checked) {
+                checkedCount++;
+                if (card) card.classList.add('is-selected');
+            } else {
+                if (card) card.classList.remove('is-selected');
+            }
+        });
+        if (sendAllSwitch) {
+            sendAllSwitch.checked = totalEmailable > 0 && checkedCount === totalEmailable;
+        }
+    }
+
+    if (sendAllSwitch) {
+        sendAllSwitch.addEventListener('change', function () {
+            var checked = sendAllSwitch.checked;
+            userCheckboxes.forEach(function (cb) {
+                cb.checked = checked;
+            });
+            syncRecipientSelectionUI();
+        });
+    }
+
+    userCheckboxes.forEach(function (cb) {
+        cb.addEventListener('change', syncRecipientSelectionUI);
+    });
+
+    function filterRecipients() {
+        var q = normalizeVi(searchInput ? searchInput.value.trim() : '');
+        var visible = 0;
+        recipientCols.forEach(function (col) {
+            var raw = col.getAttribute('data-search') || '';
+            if (!q || normalizeVi(raw).indexOf(q) !== -1) {
+                col.classList.remove('d-none');
+                visible++;
+            } else {
+                col.classList.add('d-none');
+            }
+        });
+        if (noMatchMsg) {
+            noMatchMsg.classList.toggle('d-none', visible > 0);
+        }
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', filterRecipients);
+    }
+    if (clearSearchBtn && searchInput) {
+        clearSearchBtn.addEventListener('click', function () {
+            searchInput.value = '';
+            filterRecipients();
+            searchInput.focus();
+        });
+    }
+
+    // =========================================================================
+    // 2. HIỂN THỊ TIẾN TRÌNH REDIS & CẬP NHẬT BẢNG HÀNG ĐỢI TRỰC TIẾP
+    // =========================================================================
+    var currentBatchId = null;
+    var pollTimer = null;
+
+    var emptyStateEl = document.getElementById('batchEmptyState');
+    var activeContentEl = document.getElementById('batchActiveContent');
+    var recentWrapEl = document.getElementById('recentBatchesWrap');
+    var recentSelectEl = document.getElementById('recentBatchSelect');
+    var pulseDotEl = document.getElementById('redisPulseDot');
+    var redisStateLabelEl = document.getElementById('redisStateLabel');
+
+    function buildStatusPillHtml(status) {
+        if (status === 'SENT') {
+            return '<span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đã gửi</span>';
+        }
+        if (status === 'PROCESSING') {
+            return '<span class="status-pill status-pill-info"><span class="status-pill-dot"></span>Đang gửi</span>';
+        }
+        if (status === 'FAILED') {
+            return '<span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Thất bại</span>';
+        }
+        return '<span class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Chờ xử lý</span>';
+    }
+
+    function updateStatsCards(stats) {
+        if (!stats) return;
+        var elTotal = document.getElementById('statTotal');
+        var elSent = document.getElementById('statSent');
+        var elPending = document.getElementById('statPending');
+        var elFailed = document.getElementById('statFailed');
+        if (elTotal && stats.total != null) elTotal.textContent = stats.total;
+        if (elSent && stats.sent != null) elSent.textContent = stats.sent;
+        if (elPending && stats.pending != null) elPending.textContent = stats.pending;
+        if (elFailed && stats.failed != null) elFailed.textContent = stats.failed;
+    }
+
+    function prependNewQueueRows(rows) {
+        if (!rows || !rows.length) return;
+        if (currentStatusFilter && currentStatusFilter !== 'PENDING') return;
+
+        var tbody = document.getElementById('queueTableBody');
+        if (!tbody) return;
+
+        var emptyRow = document.getElementById('queueEmptyRow');
+        if (emptyRow) emptyRow.remove();
+
+        rows.forEach(function (r) {
+            if (document.getElementById('queue-row-' + r.id)) return;
+            var retryUrl = '/admin/notifications/' + r.id + '/retry/';
+            var tr = document.createElement('tr');
+            tr.id = 'queue-row-' + r.id;
+            tr.innerHTML =
+                '<td class="ps-4 fw-medium text-muted nowrap" style="font-size: 0.82rem;">#' + r.id + '</td>' +
+                '<td class="nowrap">' +
+                    '<div class="fw-semibold text-dark">' + escapeHtml(r.recipient_name) + '</div>' +
+                    '<div class="text-muted small" style="font-size: 0.75rem;">' + escapeHtml(r.recipient_email) + '</div>' +
+                '</td>' +
+                '<td>' +
+                    '<div class="fw-medium text-dark text-truncate" style="max-width: 280px;">' + escapeHtml(r.subject) + '</div>' +
+                    '<div class="text-muted small text-break text-truncate" style="font-size: 0.78rem; max-width: 280px;">' + escapeHtml(r.message_short) + '</div>' +
+                    '<div id="queue-error-' + r.id + '" class="small text-danger mt-1 text-break d-none" style="font-size: 0.75rem; max-width: 280px;"></div>' +
+                '</td>' +
+                '<td class="nowrap"><span class="badge bg-light text-dark border">' + escapeHtml(r.type_display) + '</span></td>' +
+                '<td class="text-center nowrap" id="queue-status-' + r.id + '">' + buildStatusPillHtml(r.status) + '</td>' +
+                '<td class="small text-secondary nowrap" style="font-size: 0.78rem;" id="queue-time-' + r.id + '">' +
+                    '<div>Tạo: ' + escapeHtml(r.created_at) + '</div>' +
+                '</td>' +
+                '<td class="text-end pe-4 nowrap" id="queue-action-' + r.id + '">' +
+                    '<form method="post" action="' + retryUrl + '" class="d-inline m-0">' +
+                        '<input type="hidden" name="csrfmiddlewaretoken" value="' + escapeHtml(getCsrfToken()) + '">' +
+                        '<button type="submit" class="btn btn-outline-secondary btn-sm">Thử lại</button>' +
+                    '</form>' +
+                '</td>';
+            tbody.insertBefore(tr, tbody.firstChild);
+        });
+    }
+
+    function syncQueueTableFromBatch(batch) {
+        if (!batch || !batch.items) return;
+        batch.items.forEach(function (it) {
+            var qid = it.queue_id;
+            var statusCell = document.getElementById('queue-status-' + qid);
+            if (statusCell) {
+                statusCell.innerHTML = buildStatusPillHtml(it.status);
+            }
+            var errDiv = document.getElementById('queue-error-' + qid);
+            if (errDiv) {
+                if (it.error) {
+                    errDiv.textContent = 'Lỗi: ' + it.error;
+                    errDiv.classList.remove('d-none');
+                } else {
+                    errDiv.textContent = '';
+                    errDiv.classList.add('d-none');
+                }
+            }
+            if (it.status === 'SENT') {
+                var actionCell = document.getElementById('queue-action-' + qid);
+                if (actionCell) {
+                    actionCell.innerHTML = '<span class="text-muted small">Hoàn tất</span>';
+                }
+                var timeCell = document.getElementById('queue-time-' + qid);
+                if (timeCell && it.sent_at && timeCell.innerHTML.indexOf('Gửi:') === -1) {
+                    timeCell.insertAdjacentHTML('beforeend', '<div class="text-success">Gửi: ' + escapeHtml(it.sent_at) + '</div>');
+                }
+            }
+        });
+    }
+
+    function renderRecentBatchesSelect(recentList, activeId) {
+        if (!recentWrapEl || !recentSelectEl) return;
+        if (!recentList || recentList.length <= 1) {
+            recentWrapEl.classList.add('d-none');
+            return;
+        }
+        recentWrapEl.classList.remove('d-none');
+        recentSelectEl.innerHTML = '';
+        recentList.forEach(function (b) {
+            var opt = document.createElement('option');
+            opt.value = b.batch_id;
+            opt.selected = (b.batch_id === activeId);
+            var stLabel = (b.status === 'COMPLETED') ? '100%' : (b.status === 'COMPLETED_WITH_ERRORS' ? 'Có lỗi' : (b.percent + '%'));
+            opt.textContent = '#' + b.batch_id.slice(0, 6) + ' - ' + (b.subject || '').slice(0, 28) + ' (' + b.sent + '/' + b.total + ' • ' + stLabel + ')';
+            recentSelectEl.appendChild(opt);
+        });
+    }
+
+    function renderBatchPanel(batch) {
+        if (!batch) {
+            if (emptyStateEl) emptyStateEl.classList.remove('d-none');
+            if (activeContentEl) activeContentEl.classList.add('d-none');
+            if (pulseDotEl) pulseDotEl.classList.remove('is-running');
+            if (redisStateLabelEl) redisStateLabelEl.textContent = 'Sẵn sàng';
+            return;
+        }
+
+        currentBatchId = batch.batch_id;
+        if (emptyStateEl) emptyStateEl.classList.add('d-none');
+        if (activeContentEl) activeContentEl.classList.remove('d-none');
+
+        var isRunning = (batch.status === 'QUEUED' || batch.status === 'PROCESSING');
+        if (pulseDotEl) pulseDotEl.classList.toggle('is-running', isRunning);
+        if (redisStateLabelEl) {
+            redisStateLabelEl.textContent = isRunning ? 'Đang chạy...' : 'Trực tiếp';
+        }
+
+        document.getElementById('bpSubject').textContent = batch.subject || '-';
+        document.getElementById('bpRedisKey').textContent = batch.batch_id;
+        document.getElementById('bpCreatedAt').textContent = batch.created_at || '';
+
+        var statusBadge = document.getElementById('bpStatusBadge');
+        if (batch.status === 'COMPLETED') {
+            statusBadge.className = 'badge bg-success-subtle text-success border border-success-subtle nowrap';
+            statusBadge.textContent = 'Hoàn tất 100%';
+        } else if (batch.status === 'COMPLETED_WITH_ERRORS') {
+            statusBadge.className = 'badge bg-warning-subtle text-warning border border-warning-subtle nowrap';
+            statusBadge.textContent = 'Hoàn tất (Có lỗi)';
+        } else if (batch.status === 'PROCESSING') {
+            statusBadge.className = 'badge bg-primary-subtle text-primary border border-primary-subtle nowrap';
+            statusBadge.textContent = 'Đang gửi SMTP...';
+        } else {
+            statusBadge.className = 'badge bg-secondary-subtle text-secondary border nowrap';
+            statusBadge.textContent = 'Đang xếp hàng';
+        }
+
+        var pct = batch.percent || 0;
+        document.getElementById('bpCountSummary').textContent = 'Đã xử lý ' + (batch.processed || 0) + ' / ' + (batch.total || 0) + ' email';
+        document.getElementById('bpPercentText').textContent = pct + '%';
+
+        var bar = document.getElementById('bpProgressBar');
+        bar.style.width = pct + '%';
+        bar.setAttribute('aria-valuenow', pct);
+        if (batch.status === 'COMPLETED') {
+            bar.className = 'progress-bar bg-success';
+        } else if (batch.status === 'COMPLETED_WITH_ERRORS') {
+            bar.className = 'progress-bar bg-warning';
+        } else {
+            bar.className = 'progress-bar bg-primary progress-bar-striped progress-bar-animated';
+        }
+
+        var currentBox = document.getElementById('bpCurrentBox');
+        if (isRunning && batch.current_recipient) {
+            currentBox.classList.remove('d-none');
+            currentBox.classList.add('d-flex');
+            document.getElementById('bpCurrentRecipient').textContent = batch.current_recipient;
+        } else {
+            currentBox.classList.add('d-none');
+            currentBox.classList.remove('d-flex');
+        }
+
+        var finishedBox = document.getElementById('bpFinishedBox');
+        if (!isRunning && batch.finished_at) {
+            finishedBox.classList.remove('d-none');
+            document.getElementById('bpFinishedAt').textContent = batch.finished_at;
+        } else {
+            finishedBox.classList.add('d-none');
+        }
+
+        var waitingCount = (batch.pending || 0) + (batch.processing || 0);
+        document.getElementById('bpSentCount').textContent = batch.sent || 0;
+        document.getElementById('bpPendingCount').textContent = waitingCount;
+        document.getElementById('bpFailedCount').textContent = batch.failed || 0;
+        document.getElementById('bpTotalRecipientsLabel').textContent = (batch.total || 0) + ' người nhận';
+
+        var itemsContainer = document.getElementById('bpItemsList');
+        itemsContainer.innerHTML = '';
+        (batch.items || []).forEach(function (it) {
+            var rowCls = 'bp-recipient-row';
+            var rightBadge = '';
+            if (it.status === 'SENT') {
+                rowCls += ' is-sent';
+                rightBadge = '<span class="badge bg-success-subtle text-success border border-success-subtle nowrap"><i class="bi bi-check2 me-1"></i>Đã gửi' + (it.sent_at ? ' ' + escapeHtml(it.sent_at) : '') + '</span>';
+            } else if (it.status === 'PROCESSING') {
+                rowCls += ' is-processing';
+                rightBadge = '<span class="badge bg-primary-subtle text-primary border border-primary-subtle nowrap"><span class="spinner-border spinner-border-sm me-1" style="width:0.65rem;height:0.65rem;"></span>Đang gửi</span>';
+            } else if (it.status === 'FAILED') {
+                rowCls += ' is-failed';
+                rightBadge = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle nowrap"><i class="bi bi-x-circle me-1"></i>Lỗi</span>';
+            } else {
+                rightBadge = '<span class="badge bg-light text-secondary border nowrap">Chờ gửi</span>';
+            }
+
+            var errLine = it.error ? '<div class="text-danger mt-1 text-break" style="font-size: 0.7rem;">' + escapeHtml(it.error) + '</div>' : '';
+            var itemDiv = document.createElement('div');
+            itemDiv.className = rowCls;
+            itemDiv.innerHTML =
+                '<div class="d-flex justify-content-between align-items-center gap-2">' +
+                    '<div class="min-w-0">' +
+                        '<div class="fw-semibold text-dark text-truncate" style="font-size: 0.8rem;">' + escapeHtml(it.fullname) + '</div>' +
+                        '<div class="text-muted text-truncate" style="font-size: 0.71rem;">' + escapeHtml(it.email) + '</div>' +
+                    '</div>' +
+                    rightBadge +
+                '</div>' + errLine;
+            itemsContainer.appendChild(itemDiv);
+        });
+
+        syncQueueTableFromBatch(batch);
+
+        if (isRunning) {
+            startBatchPolling(batch.batch_id);
+        } else {
+            stopBatchPolling();
+        }
+    }
+
+    function fetchBatchProgress(batchId) {
+        var url = progressApiUrl + (batchId ? ('?batch_id=' + encodeURIComponent(batchId)) : '');
+        fetch(url, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (!res || !res.ok) return;
+                if (res.stats) updateStatsCards(res.stats);
+                if (res.batch) {
+                    renderBatchPanel(res.batch);
+                    if (res.recent_batches) {
+                        renderRecentBatchesSelect(res.recent_batches, res.batch.batch_id);
+                    }
+                }
+            })
+            .catch(function () {});
+    }
+
+    function startBatchPolling(batchId) {
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(function () {
+            fetchBatchProgress(batchId);
+        }, 900);
+    }
+
+    function stopBatchPolling() {
+        if (pollTimer) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+        }
+    }
+
+    if (recentSelectEl) {
+        recentSelectEl.addEventListener('change', function () {
+            var chosenId = recentSelectEl.value;
+            if (chosenId) {
+                stopBatchPolling();
+                fetchBatchProgress(chosenId);
+            }
+        });
+    }
+
+    // Lắng nghe sự kiện realtime từ kênh WebSocket sẵn có (Redis Channel Layer)
+    window.addEventListener('sb:notification-ws', function (ev) {
+        var data = ev.detail;
+        if (data && data.type === 'BATCH_PROGRESS' && data.batch) {
+            if (!currentBatchId || currentBatchId === data.batch.batch_id || data.batch.status === 'QUEUED') {
+                renderBatchPanel(data.batch);
+                if (data.batch.status === 'COMPLETED' || data.batch.status === 'COMPLETED_WITH_ERRORS') {
+                    fetchBatchProgress(data.batch.batch_id);
+                }
+            }
+        }
+    });
+
+    // =========================================================================
+    // 3. GỬI FORM SOẠN EMAIL QUA AJAX ĐỂ CẬP NHẬT NGAY TIẾN TRÌNH REDIS
+    // =========================================================================
+    var broadcastForm = document.getElementById('broadcastEmailForm');
+    var submitBtn = document.getElementById('bcSubmitBtn');
+    var formErrorEl = document.getElementById('bcFormError');
+
+    if (broadcastForm) {
+        broadcastForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (formErrorEl) formErrorEl.classList.add('d-none');
+
+            var formData = new FormData(broadcastForm);
+            var originalBtnHtml = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang đưa vào hàng đợi...';
+
+            fetch(broadcastForm.action, {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRFToken': getCsrfToken()
+                },
+                body: formData
+            })
+                .then(function (r) {
+                    return r.json().then(function (body) {
+                        return { status: r.status, body: body };
+                    });
+                })
+                .then(function (res) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalBtnHtml;
+
+                    if (!res.body || !res.body.ok) {
+                        if (formErrorEl) {
+                            formErrorEl.textContent = (res.body && res.body.error) || 'Không thể tạo hàng đợi gửi thông báo.';
+                            formErrorEl.classList.remove('d-none');
+                        }
+                        return;
+                    }
+
+                    // Đóng Modal & reset form
+                    var modalEl = document.getElementById('broadcastEmailModal');
+                    if (modalEl && window.bootstrap) {
+                        var modalInstance = window.bootstrap.Modal.getInstance(modalEl);
+                        if (modalInstance) modalInstance.hide();
+                    }
+                    broadcastForm.reset();
+                    syncRecipientSelectionUI();
+                    filterRecipients();
+
+                    if (res.body.stats) updateStatsCards(res.body.stats);
+                    if (res.body.new_rows) prependNewQueueRows(res.body.new_rows);
+                    if (res.body.batch) {
+                        currentBatchId = res.body.batch.batch_id;
+                        renderBatchPanel(res.body.batch);
+                        if (res.body.recent_batches) {
+                            renderRecentBatchesSelect(res.body.recent_batches, res.body.batch.batch_id);
+                        }
+                        startBatchPolling(res.body.batch.batch_id);
+                    }
+                })
+                .catch(function () {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalBtnHtml;
+                    if (formErrorEl) {
+                        formErrorEl.textContent = 'Lỗi kết nối máy chủ khi gửi yêu cầu.';
+                        formErrorEl.classList.remove('d-none');
+                    }
+                });
+        });
+    }
+
+    // Khởi tạo tiến trình từ dữ liệu Redis có sẵn khi tải trang
+    try {
+        var initBatchScript = document.getElementById('initialBatchData');
+        var initRecentScript = document.getElementById('initialRecentBatches');
+        var initBatch = initBatchScript ? JSON.parse(initBatchScript.textContent) : null;
+        var initRecent = initRecentScript ? JSON.parse(initRecentScript.textContent) : [];
+        renderBatchPanel(initBatch);
+        if (initBatch) {
+            renderRecentBatchesSelect(initRecent, initBatch.batch_id);
+        }
+    } catch (initErr) {
+        renderBatchPanel(null);
+    }
+})();
+</script>
+{% endblock %}

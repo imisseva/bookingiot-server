@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if is_edit %}Sửa Phòng Họp - SpaceBook Admin{% else %}Thêm Phòng Họp Mới - SpaceBook Admin{% endif %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="card-custom p-4 p-md-5">
+            <div class="d-flex align-items-center mb-4 pb-3 border-bottom gap-3">
+                <a href="{% url 'admin_halls_list' %}" class="btn btn-outline-secondary btn-sm" title="Quay lại">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+                <h3 class="fw-bold text-dark mb-0">{% if is_edit %}Chỉnh Sửa Phòng Họp: {{ hall.name }}{% else %}Thêm Phòng Họp Mới{% endif %}</h3>
+            </div>
+
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small text-secondary">Tên phòng họp <span class="text-danger">*</span></label>
+                    {{ form.name }}
+                    {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors }}</div>{% endif %}
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-secondary">Sức chứa tối đa (người) <span class="text-danger">*</span></label>
+                        {{ form.capacity }}
+                        {% if form.capacity.errors %}<div class="text-danger small mt-1">{{ form.capacity.errors }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-secondary">Trạng thái vận hành <span class="text-danger">*</span></label>
+                        {{ form.status }}
+                        {% if form.status.errors %}<div class="text-danger small mt-1">{{ form.status.errors }}</div>{% endif %}
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small text-secondary">Vị trí phòng (Tầng, Khu vực)</label>
+                    {{ form.location }}
+                    {% if form.location.errors %}<div class="text-danger small mt-1">{{ form.location.errors }}</div>{% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small text-secondary">Mô tả tiện ích / Không gian</label>
+                    {{ form.description }}
+                    {% if form.description.errors %}<div class="text-danger small mt-1">{{ form.description.errors }}</div>{% endif %}
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-secondary">Tải ảnh phòng họp</label>
+                        {{ form.image }}
+                        {% if form.image.errors %}<div class="text-danger small mt-1">{{ form.image.errors }}</div>{% endif %}
+                    </div>
+                    <div class="col-12">
+                        <img id="room-preview" {% if hall.get_image_url %}src="{{ hall.get_image_url }}"{% else %}hidden{% endif %} alt="Ảnh phòng" class="rounded" style="max-height: 120px">
+                    </div>
+                    <script>
+                        const input = document.getElementById("id_image");
+                        const preview = document.getElementById("room-preview");
+                        const original = preview.getAttribute("src");
+                        let temporary;
+                        input.addEventListener("change", () => {
+                            if (temporary) URL.revokeObjectURL(temporary);
+                            temporary = input.files[0] && URL.createObjectURL(input.files[0]);
+                            preview.hidden = !(temporary || original);
+                            if (!preview.hidden) preview.src = temporary || original;
+                        });
+                    </script>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+                    <a href="{% url 'admin_halls_list' %}" class="btn btn-outline-secondary">Hủy bỏ</a>
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-save"></i> {% if is_edit %}Lưu Thay Đổi{% else %}Tạo Phòng Họp{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

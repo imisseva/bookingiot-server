@@ -1,0 +1,434 @@
+ĐẶC TẢ GIAO TIẾP WEB SERVER ↔ RASPBERRY PI
+SMART MEETING ROOM — PHIÊN BẢN 2.0
+Ngày: 20/11/2026
+Chủ đề: Hai cảm biến hồng ngoại, xác nhận vào/ra phòng, đồng bộ database
+=======================================================================
+
+Tài liệu này là đề xuất hợp đồng giao tiếp để nhóm lập trình Web Server
+và nhóm Raspberry Pi thống nhất trước khi triển khai.
+
+1. NGUYÊN TẮC THIẾT KẾ
+----------------------
+
+Web Server CHỈ quản lý:
+- Xác thực khuôn mặt, kiểm tra quyền vào phòng.
+- Sự kiện một người đã vào / đã ra; số lượng người trong phòng.
+- Nhiệt độ, cảnh báo cháy.
+- Trạng thái thực tế và lệnh điều chỉnh quạt, đèn.
+- Trạng thái kết nối Raspberry Pi.
+
+Web Server KHÔNG cần quản lý:
+- Servo đang mở hay đóng, bộ đếm 5 giây của cửa.
+- Tín hiệu thô từng lần kích hoạt hai cảm biến hồng ngoại.
+- Cách Raspberry Pi giao tiếp UART với ESP32.
+
+Raspberry Pi + ESP32 tự quản lý cửa, cảm biến hồng ngoại và các điều kiện
+xác nhận một lượt qua cửa. Chỉ gửi sự kiện ĐÃ VÀO hoặc ĐÃ RA cho server.
+
+QUAN TRỌNG:
+- Nhận diện đúng ≠ đã vào phòng.
+- Server cấp quyền mở cửa ≠ đã vào phòng.
+- Phải chờ chuỗi hồng ngoại xác nhận mới cập nhật số người.
+
+2. THÀNH PHẦN VÀ CÁC ĐƯỜNG GIAO TIẾP
+------------------------------------
+
+Web Server: API HTTPS, MQTT, Database, quản lý danh tính và quyền truy cập.
+Hugging Face: ResNet34 ArcFace, trả embedding 512 chiều; chỉ Web gọi.
+Raspberry Pi: Camera, YuNet, D3 (landmark + pose), align 112×112,
+               HTTPS client, MQTT client, UART gateway, LLM sau này.
+ESP32: Hai cảm biến hồng ngoại, servo cửa, cảm biến nhiệt độ,
+       cảm biến báo cháy, đèn PWM, quạt dùng driver động cơ.
+
+Raspberry Pi -------- HTTPS POST (ảnh) --------> Web Server
+Raspberry Pi <------- HTTPS JSON (quyền vào) --- Web Server
+                                                  |
+                                             HTTPS đến HF
+                                                  |
+                                            ResNet34 ArcFace
+
+Web Server <---------- MQTT Broker ----------> Raspberry Pi
+                                                     |
+                                                UART 115200
+                                                     |
+                                                   ESP32
+
+HTTPS: ảnh và kết quả xác thực.
+MQTT: điều khiển, xác nhận thực thi, cảm biến, sự kiện vào/ra.
+UART: kết nối nội bộ Raspberry Pi ↔ ESP32.
+WebRTC (tùy chọn): livestream camera; không gửi video qua MQTT.
+
+3. VỊ TRÍ HAI CẢM BIẾN HỒNG NGOẠI
+---------------------------------
+
+         NGOÀI PHÒNG           CỬA           TRONG PHÒNG
+          [IR_OUT]             ||             [IR_IN]
+
+Đi vào:  IR_OUT → qua cửa → IR_IN.
+Đi ra:  IR_IN  → qua cửa → IR_OUT.
+
+IR_OUT: cảm biến đặt bên ngoài cửa.
+IR_IN:  cảm biến đặt phía trong cửa.
+
+Hai cảm biến thu-phát hồng ngoại phát hiện VẬT CẢN, không tự nhận biết người
+hay danh tính. Để tránh đếm sai, chương trình cần:
+- Phân biệt cạnh kích hoạt và trạng thái đang bị che (không đếm lặp).
+- Chống nhiễu / debounce tín hiệu.
+- Giới hạn thời gian hoàn tất một lượt đi qua cửa.
+- Chỉ xác nhận sau khi phát hiện đúng trình tự của hướng đang xử lý.
+- Đưa hai cảm biến về trạng thái sẵn sàng trước lượt tiếp theo.
+
+Đây là cách làm phù hợp để thử nghiệm với MỘT NGƯỜI QUA MỖI LƯỢT. Nếu hai
+người đi sát nhau, đi ngược chiều đồng thời hoặc quay lại giữa cửa, hai
+cảm biến có thể đếm sai. Không nên coi dữ liệu là phép đo người tuyệt đối.
+
+4. LUỒNG ẢNH VÀ KẾT QUẢ XÁC THỰC: HTTPS
+---------------------------------------
+
+Endpoint WEB BACKEND đề xuất:
+POST https://<web-domain>/api/v1/recognitions
+Authorization: Bearer <DEVICE_TOKEN>
+Content-Type: multipart/form-data
+
+Pi gửi các trường:
+  image       : JPEG khuôn mặt đã align 112×112 (bắt buộc).
+  request_id  : mã duy nhất của lần nhận diện (bắt buộc).
+  room_id     : ví dụ "room-01" (bắt buộc).
+  device_id   : ví dụ "pi-room-01" (bắt buộc).
+  purpose     : "entry" (bắt buộc ở luồng xác thực vào).
+  captured_at : ISO8601 UTC.
+  yaw/pitch/roll : tùy chọn, từ D3.
+
+Web Server thực hiện:
+  1. Xác thực token, dữ liệu đầu vào và request_id.
+  2. Gọi Hugging Face /extract_single với crop_face=false.
+  3. Nhận embedding 512D, so khớp với database.
+  4. Kiểm tra người đó có quyền vào phòng không.
+  5. Trả JSON cho Raspberry Pi. KHÔNG tăng số người ở bước này.
+
+Ví dụ HTTP 200, được phép vào:
+{
+  "request_id": "rec_000101",
+  "recognized": true,
+  "person": {
+    "id": "person_123",
+    "name": "Nguyen Van A"
+  },
+  "similarity": 0.91,
+  "access": {
+    "granted": true,
+    "reason": "authorized"
+  }
+}
+
+Ví dụ HTTP 200, không được phép vào:
+{
+  "request_id": "rec_000102",
+  "recognized": false,
+  "person": null,
+  "similarity": 0.42,
+  "access": {
+    "granted": false,
+    "reason": "unknown_face"
+  }
+}
+
+similarity là điểm tương đồng embedding, KHÔNG phải xác suất 91%.
+Nếu HTTP lỗi/timeout, phản hồi hết hiệu lực hoặc access.granted=false,
+Pi không cấp quyền mở cửa từ phía ngoài.
+
+Server không cần trả door_open_ms. Thời gian servo và thao tác đóng cửa
+là cấu hình nội bộ ESP32/Pi.
+
+Luồng đăng ký mặt là việc riêng của Web Server:
+Web nhận ảnh raw → gọi Hugging Face /extract_profile với crop_face=true.
+
+5. KHI MỘT NGƯỜI ĐI VÀO
+-----------------------
+
+1. IR_OUT phát hiện có vật cản/người đứng trước cửa.
+2. ESP32 báo tín hiệu cho Raspberry Pi qua UART.
+3. Pi dùng camera phát hiện mặt bằng YuNet, chạy D3, align 112×112.
+4. Pi gửi ảnh HTTPS lên Web Backend.
+5. Server trả recognized, person_id và access.granted.
+6. Nếu được phép: Pi gửi lệnh mở cửa nội bộ qua UART cho ESP32.
+7. ESP32 mở servo, kích hoạt phiên chờ người đi qua.
+8. Người đi từ IR_OUT sang IR_IN đúng trình tự.
+9. ESP32 xác nhận một lượt VÀO và gửi entry_confirmed qua UART.
+10. Pi gửi MQTT person_entered kèm person_id từ kết quả HTTPS.
+11. Server lưu sự kiện vào DB, tăng occupancy_count đúng 1 lần,
+    cập nhật giao diện Web.
+12. ESP32 tự đóng cửa sau khoảng 5 giây khi vùng cửa đã an toàn;
+    không cần báo mở/đóng servo lên Server.
+
+Nếu đã nhận diện hợp lệ mà người đó không đi vào, hoặc chỉ đứng chờ rồi
+rời đi: phiên xác nhận hết hạn, KHÔNG có person_entered, DB KHÔNG tăng.
+
+Nếu IR_IN kích hoạt nhưng không có phiên vào đã cấp quyền hợp lệ: không
+được tự ghi người vào chỉ dựa vào một tín hiệu hồng ngoại.
+
+6. KHI MỘT NGƯỜI ĐI RA
+----------------------
+
+1. Người trong phòng đến cửa, IR_IN phát hiện.
+2. ESP32 mở cửa theo quy tắc thoát ra nội bộ; KHÔNG chờ Web Server.
+3. Người đi qua cửa đến IR_OUT.
+4. Chuỗi IR_IN → IR_OUT hợp lệ xác nhận có một lượt RA.
+5. ESP32 gửi exit_confirmed cho Raspberry Pi qua UART.
+6. Pi gửi MQTT person_exited về Web Server.
+7. Server lưu sự kiện, giảm occupancy_count đúng 1 lần, cập nhật Web.
+8. ESP32 tự đóng cửa khi phù hợp và an toàn; không gửi trạng thái cửa.
+
+CHÚ Ý VỀ DANH TÍNH:
+Hai cảm biến hồng ngoại chỉ xác nhận một lượt RA, không biết NGƯỜI NÀO
+đã ra. Vì vậy, khi chưa có nhận diện người ở chiều ra, trường person_id
+trong MQTT person_exited phải là null. Server đếm được số lượng, nhưng
+không thể khẳng định chính xác danh sách người còn ở trong phòng.
+
+Nếu tương lai cần ghi tên người đã ra, cần bổ sung nhận diện ở chiều ra
+hoặc một cơ chế xác thực danh tính khác.
+
+7. DANH SÁCH MQTT TOPIC GIỮA WEB SERVER VÀ PI
+----------------------------------------------
+
+room/01/command            Server → Pi: yêu cầu chỉnh quạt/đèn.
+room/01/command/result     Pi → Server: applied hoặc failed.
+room/01/devices/state      Pi → Server: trạng thái QUẠT và ĐÈN đã áp dụng.
+room/01/sensors            Pi → Server: nhiệt độ, trạng thái báo cháy.
+room/01/alerts             Pi → Server: cảnh báo cháy và lỗi nghiêm trọng.
+room/01/occupancy/events   Pi → Server: sự kiện người ĐÃ VÀO/ĐÃ RA.
+room/01/occupancy/ack      Server → Pi: DB đã lưu sự kiện (khuyến nghị).
+room/01/status             Pi → Server: online/offline.
+
+Không cần topic cho servo/open/close hoặc IR_OUT/IR_IN thô.
+
+Gợi ý MQTT:
+- QoS 1 cho lệnh và sự kiện quan trọng; dùng ID để chống trùng.
+- Không retain các lệnh điều khiển và sự kiện vào/ra.
+- Có thể retain snapshot devices/state nhưng phải có timestamp và online.
+- Bật TLS, xác thực và ACL theo room.
+- MQTT QoS ACK chỉ xác nhận broker đã nhận, KHÔNG có nghĩa DB đã ghi.
+  Nếu cần độ tin cậy, Server phát occupancy/ack SAU khi transaction DB thành công.
+- Pi lưu bền các sự kiện chưa được server ACK để gửi lại khi mất mạng;
+  server xử lý event_id theo cơ chế idempotent.
+
+8. MQTT SỰ KIỆN NGƯỜI VÀO / RA
+------------------------------
+
+Topic: room/01/occupancy/events
+
+ĐÃ VÀO:
+{
+  "event_id": "occ_001001",
+  "room_id": "room-01",
+  "type": "person_entered",
+  "direction": "in",
+  "delta": 1,
+  "person_id": "person_123",
+  "recognition_request_id": "rec_000101",
+  "source": "infrared_sequence_confirmed",
+  "occurred_at": "2026-11-20T12:05:01Z"
+}
+
+ĐÃ RA:
+{
+  "event_id": "occ_001002",
+  "room_id": "room-01",
+  "type": "person_exited",
+  "direction": "out",
+  "delta": -1,
+  "person_id": null,
+  "recognition_request_id": null,
+  "source": "infrared_sequence_confirmed",
+  "occurred_at": "2026-11-20T12:08:15Z"
+}
+
+Server ghi occupancy_events(event_id UNIQUE) và cập nhật occupancy_count
+trong CÙNG transaction; một event_id gửi lại không được cộng/trừ lần hai.
+Nếu nhận sự kiện RA khi bộ đếm đang bằng 0, ghi anomaly để kiểm tra,
+không âm thầm coi hệ thống luôn chính xác.
+
+ACK lưu DB (nếu triển khai):
+Topic: room/01/occupancy/ack
+{
+  "event_id": "occ_001001",
+  "room_id": "room-01",
+  "status": "recorded",
+  "recorded_at": "2026-11-20T12:05:02Z"
+}
+
+9. MQTT NHIỆT ĐỘ VÀ CẢNH BÁO CHÁY
+----------------------------------
+
+Topic: room/01/sensors
+{
+  "event_id": "sensor_0030",
+  "room_id": "room-01",
+  "temperature_c": 28.5,
+  "fire_detected": false,
+  "at": "2026-11-20T12:06:00Z"
+}
+
+Ví dụ ESP32 đọc 1–2 giây/lần, Pi gửi MQTT tương ứng. Khi phát hiện
+nguy hiểm, ESP32 phải cảnh báo cục bộ độc lập với mạng và Raspberry Pi.
+
+Topic: room/01/alerts
+{
+  "event_id": "alert_0013",
+  "room_id": "room-01",
+  "type": "fire_sensor_triggered",
+  "severity": "critical",
+  "detected_at": "2026-11-20T12:06:03Z"
+}
+
+Cảm biến báo cháy DIY chỉ phục vụ mô hình/cảnh báo bổ trợ, không thay
+thế thiết bị báo cháy chuyên dụng đã được chứng nhận.
+
+10. MQTT ĐIỀU KHIỂN QUẠT/ĐÈN VÀ ĐỒNG BỘ DATABASE
+-------------------------------------------------
+
+Ví dụ người dùng chỉnh quạt lên 70%:
+
+Topic: room/01/command
+{
+  "command_id": "cmd_2001",
+  "room_id": "room-01",
+  "device": "fan",
+  "action": "set_level",
+  "value": 70,
+  "source": "web",
+  "expires_at": "2026-11-20T12:10:10Z"
+}
+
+Pi kiểm tra lệnh → UART cho ESP32 → ESP32 áp PWM → UART ACK về Pi.
+Pi trả kết quả thực thi:
+
+Topic: room/01/command/result
+{
+  "command_id": "cmd_2001",
+  "device": "fan",
+  "status": "applied",
+  "requested_value": 70,
+  "reported_value": 70,
+  "source": "web",
+  "applied_at": "2026-11-20T12:10:01Z"
+}
+
+Pi đồng thời báo trạng thái đã áp dụng:
+Topic: room/01/devices/state
+{
+  "event_id": "state_0071",
+  "room_id": "room-01",
+  "source": "esp32",
+  "at": "2026-11-20T12:10:01Z",
+  "devices": {
+    "fan": {"level": 70},
+    "light": {"level": 40}
+  }
+}
+
+DB lưu desired_state (người dùng yêu cầu) và reported_state (ESP32 xác
+nhận đã đặt). Nếu UART timeout, phải báo status="failed"; KHÔNG tự
+nhận quạt/đèn đã chỉnh thành công. Cách làm với đèn giống quạt.
+
+Mức phần trăm là mức đặt PWM, không nhất thiết là phần trăm RPM/lumen
+thực tế nếu không có cảm biến đo độc lập.
+
+11. LLM CHẠY TRÊN RASPBERRY PI SAU NÀY
+---------------------------------------
+
+Ví dụ: "Bật quạt 60%".
+Microphone → Speech-to-Text → LLM → kiểm tra lệnh set_fan(60) →
+UART → ESP32 → UART ACK → MQTT devices/state (source="llm") →
+Web Server cập nhật DB và giao diện.
+
+Không cần đưa lệnh giọng nói lên server rồi lại gửi xuống Pi. Nhưng khi
+đã thực hiện thành công, Pi BẮT BUỘC gửi trạng thái mới để DB khớp.
+
+LLM không được tự điều khiển GPIO hoặc mở cửa chỉ bằng một câu nói nếu
+chưa có cơ chế xác thực/quyền riêng. Cảnh báo cháy độc lập với LLM.
+
+12. DATABASE TỐI THIỂU PHÍA WEB
+--------------------------------
+
+rooms: room_id, occupancy_count, updated_at.
+people: person_id, tên, quyền vào phòng.
+face_profiles: embedding/profile ArcFace.
+recognition_events: request_id, person_id, similarity, access.granted.
+occupancy_events: event_id UNIQUE, type, delta, person_id NULLABLE,
+                  recognition_request_id NULLABLE, occurred_at.
+sensor_readings: nhiệt độ, báo cháy, thời điểm.
+alerts: lịch sử cảnh báo.
+device_state: desired_state/reported_state của quạt và đèn.
+device_commands: command_id, nguồn web/llm, kết quả và lỗi.
+
+KHÔNG yêu cầu bảng trạng thái servo hoặc lưu mọi lần hồng ngoại bị che.
+Server chỉ lưu sự kiện VÀO/RA sau khi Pi xác nhận.
+
+13. TRẠNG THÁI NỘI BỘ VÀ CÁC TRƯỜNG HỢP KHÓ
+-------------------------------------------
+
+Nên tổ chức state machine trên Pi/ESP32:
+- IDLE: chưa có lượt đi qua.
+- ENTRY_AUTH: IR_OUT phát hiện, đang chờ nhận diện.
+- ENTRY_PASSAGE: đã cấp quyền, đang chờ IR_IN xác nhận.
+- EXIT_PASSAGE: IR_IN phát hiện, đang chờ IR_OUT xác nhận.
+- COOLDOWN: đã báo một lượt, đợi cảm biến trở về trạng thái sẵn sàng.
+
+Timeout: nếu không hoàn tất chuỗi trong thời gian cho phép thì hủy
+phiên, KHÔNG gửi sự kiện vào/ra.
+
+An toàn cửa: timer tự đóng khoảng 5 giây phải do ESP32 thực hiện không
+chặn xử lý cảm biến. Không đóng khi phát hiện nguy cơ kẹt người/vật;
+hai IR ở hai bên KHÔNG phải cảm biến chống kẹp chuyên dụng. Nếu là cửa
+người thật phải có cơ chế thoát nạn thủ công và an toàn thích hợp.
+
+Mất mạng Web: không cho người ngoài vào bằng kết quả nhận diện cũ.
+Thoát từ bên trong: phải có cách thoát độc lập với Internet và LLM.
+Mất MQTT: Pi nên lưu hàng đợi sự kiện và gửi lại khi kết nối phục hồi.
+Khởi động lại: đồng bộ sensor/quạt/đèn; không phát lại lệnh mở cửa cũ.
+
+Hai IR không xác định danh tính người đi ra. Nếu yêu cầu danh sách
+người còn trong phòng chính xác theo tên, phải bổ sung nhận diện chiều
+ra. Nếu cần đếm nhiều người cùng lúc, cần bổ sung thiết bị/thuật toán
+đếm người phù hợp.
+
+14. CHECKLIST KIỂM THỬ WEB SERVER ↔ PI
+--------------------------------------
+
+[ ] Mặt không hợp lệ → không cấp quyền vào, không tăng occupancy.
+[ ] Mặt hợp lệ nhưng đứng ngoài rồi bỏ đi → không tăng occupancy.
+[ ] IR_OUT → nhận diện hợp lệ → IR_IN → đúng 1 person_entered.
+[ ] IR_IN → IR_OUT → đúng 1 person_exited.
+[ ] Cửa mở/đóng tự động → server không nhận door_open/door_closed.
+[ ] IR bị che liên tục/nhiễu → không ghi nhiều lần.
+[ ] Người quay đầu tại cửa → hủy phiên, không đếm sai (trong giới hạn cảm biến).
+[ ] Trùng event_id qua MQTT QoS 1 → DB chỉ cập nhật một lần.
+[ ] MQTT mất rồi khôi phục → gửi lại event chưa ACK mà không đếm trùng.
+[ ] Người đi ra không xác định được danh tính → person_id=null.
+[ ] ESP32 gửi nhiệt độ và cảnh báo cháy về Web.
+[ ] Web chỉnh quạt/đèn → Pi UART → ESP32 ACK → MQTT result/state → DB cập nhật.
+[ ] LLM chỉnh quạt/đèn tại Pi → server nhận trạng thái thực để đồng bộ.
+[ ] Hai người đi sát nhau/ngược chiều → ghi nhận giới hạn, chưa coi là đếm chuẩn.
+
+=======================================================================
+TÓM TẮT GỬI NGƯỜI CODE WEB SERVER
+
+HTTPS:
+Pi gửi ảnh đã align 112×112. Web gọi HF và trả kết quả nhận diện +
+access.granted. Kết quả này chỉ cho phép Pi mở cửa nội bộ; KHÔNG phải
+xác nhận đã vào và KHÔNG làm tăng số người.
+
+MQTT:
+Web → Pi: lệnh quạt/đèn.
+Pi → Web: command/result, devices/state (quạt/đèn), sensors (nhiệt độ,
+báo cháy), alerts, status, occupancy/events (person_entered/person_exited).
+Server chỉ thay đổi occupancy_count sau khi nhận được occupancy event.
+KHÔNG cần đồng bộ servo mở/đóng hay tín hiệu hồng ngoại thô.
+
+NỘI BỘ PI + ESP32:
+IR_OUT → xác thực mặt → mở cửa → IR_IN: xác nhận VÀO.
+IR_IN → mở cửa cho thoát → IR_OUT: xác nhận RA.
+ESP32 tự đóng cửa sau khoảng 5 giây khi an toàn.
+Hai IR chỉ đếm lượt qua cửa, không xác định người nào đã RA.
+=======================================================================

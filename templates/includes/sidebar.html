@@ -1,0 +1,105 @@
+{% if user.is_authenticated %}
+<!-- Collapsible Left Sidebar -->
+<aside class="app-sidebar" id="appSidebar">
+    <div class="app-sidebar-nav">
+        {% if user.role == 'Admin' %}
+        <!-- ============================================== -->
+        <!-- NAVIGATION DÀNH RIÊNG CHO QUẢN TRỊ VIÊN       -->
+        <!-- ============================================== -->
+        <div class="sidebar-section-header">
+            <span class="sidebar-section-title">Tổng quan</span>
+            <button type="button" class="sidebar-toggle-icon-btn sidebar-toggle-trigger" title="Thu gọn / Mở rộng Sidebar">
+                <i class="bi bi-layout-sidebar"></i>
+            </button>
+        </div>
+        <a href="{% url 'admin_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}" title="Tổng quan quản trị">
+            <i class="bi bi-speedometer2"></i>
+            <span class="link-text">Tổng quan quản trị</span>
+        </a>
+        <a href="{% url 'iot_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'iot_dashboard' %}active{% endif %}" title="Giám sát IoT">
+            <i class="bi bi-cpu"></i>
+            <span class="link-text">Giám sát IoT</span>
+        </a>
+        <a href="{% url 'reports_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'reports_dashboard' %}active{% endif %}" title="Báo cáo & Thống kê">
+            <i class="bi bi-bar-chart-line"></i>
+            <span class="link-text">Báo cáo & Thống kê</span>
+        </a>
+
+        <div class="sidebar-section-title">Quản lý</div>
+        <a href="{% url 'admin_bookings_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'admin_bookings_list' %}active{% endif %}" title="Duyệt đặt phòng">
+            <i class="bi bi-card-checklist"></i>
+            <span class="link-text">Duyệt đặt phòng</span>
+        </a>
+        <a href="{% url 'admin_halls_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'admin_halls_list' or 'halls' in request.path and '/admin/' in request.path %}active{% endif %}" title="Quản lý phòng họp">
+            <i class="bi bi-door-open"></i>
+            <span class="link-text">Phòng họp</span>
+        </a>
+        <a href="{% url 'admin_accounts_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'admin_accounts_list' %}active{% endif %}" title="Quản lý tài khoản">
+            <i class="bi bi-people"></i>
+            <span class="link-text">Tài khoản</span>
+        </a>
+        <a href="{% url 'admin_equipments_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'admin_equipments_list' %}active{% endif %}" title="Thiết bị văn phòng">
+            <i class="bi bi-projector"></i>
+            <span class="link-text">Thiết bị văn phòng</span>
+        </a>
+        <a href="{% url 'admin_iot_devices_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'admin_iot_devices_list' %}active{% endif %}" title="Thiết bị IoT">
+            <i class="bi bi-sliders"></i>
+            <span class="link-text">Thiết bị IoT</span>
+        </a>
+
+        <div class="sidebar-section-title">Hệ thống</div>
+        <a href="{% url 'admin_notifications_queue' %}" class="sidebar-link {% if request.resolver_match.url_name == 'admin_notifications_queue' %}active{% endif %}" title="Hàng đợi Email & Thông báo">
+            <i class="bi bi-envelope-paper"></i>
+            <span class="link-text">Hàng đợi thông báo</span>
+        </a>
+        <a href="{% url 'face_enroll' %}" class="sidebar-link {% if request.resolver_match.url_name == 'face_enroll' %}active{% endif %}" title="Face ID cá nhân">
+            <i class="bi bi-person-bounding-box"></i>
+            <span class="link-text">Face ID cá nhân</span>
+        </a>
+
+        {% else %}
+        <!-- ============================================== -->
+        <!-- NAVIGATION DÀNH CHO NGƯỜI DÙNG / NHÂN VIÊN     -->
+        <!-- ============================================== -->
+        <div class="sidebar-section-header">
+            <span class="sidebar-section-title">Không gian làm việc</span>
+            <button type="button" class="sidebar-toggle-icon-btn sidebar-toggle-trigger" title="Thu gọn / Mở rộng Sidebar">
+                <i class="bi bi-layout-sidebar"></i>
+            </button>
+        </div>
+        <a href="{% url 'halls_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'halls_list' or request.resolver_match.url_name == 'dashboard' %}active{% endif %}" title="Danh sách phòng họp">
+            <i class="bi bi-door-open"></i>
+            <span class="link-text">Phòng họp</span>
+        </a>
+        <a href="{% url 'calendar_view' %}" class="sidebar-link {% if request.resolver_match.url_name == 'calendar_view' %}active{% endif %}" title="Lịch họp chung toàn cơ quan">
+            <i class="bi bi-calendar3"></i>
+            <span class="link-text">Lịch họp chung</span>
+        </a>
+        <a href="{% url 'booking_create' %}" class="sidebar-link {% if request.resolver_match.url_name == 'booking_create' %}active{% endif %}" title="Đăng ký mượn phòng họp">
+            <i class="bi bi-calendar-plus"></i>
+            <span class="link-text">Đặt phòng họp</span>
+        </a>
+
+        <div class="sidebar-section-title">Cá nhân & Cuộc họp</div>
+        <a href="{% url 'my_bookings' %}" class="sidebar-link {% if request.resolver_match.url_name == 'my_bookings' %}active{% endif %}" title="Các cuộc họp do bạn tạo và chủ trì">
+            <i class="bi bi-calendar2-check"></i>
+            <span class="link-text">Cuộc họp của tôi</span>
+        </a>
+        <a href="{% url 'invitations_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'invitations_list' %}active{% endif %}" title="Hộp thư lời mời tham gia cuộc họp">
+            <i class="bi bi-envelope-check"></i>
+            <span class="link-text">Lời mời tham gia</span>
+            {% if pending_invitations_count %}
+            <span class="badge bg-danger text-white rounded-pill ms-auto px-1.5 py-0.5" style="font-size: 0.65rem;">{{ pending_invitations_count }}</span>
+            {% endif %}
+        </a>
+        <a href="{% url 'face_enroll' %}" class="sidebar-link {% if request.resolver_match.url_name == 'face_enroll' %}active{% endif %}" title="Nhận diện khuôn mặt Face ID">
+            <i class="bi bi-person-bounding-box"></i>
+            <span class="link-text">Face ID của tôi</span>
+        </a>
+        {% endif %}
+    </div>
+</aside>
+
+<!-- Backdrop overlay for mobile screen drawer -->
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+{% endif %}

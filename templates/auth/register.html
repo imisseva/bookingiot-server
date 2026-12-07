@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Đăng ký Tài khoản - SpaceBook IoT{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-3">
+    <div class="col-xl-10 col-lg-11 col-12">
+        <div class="card-custom p-4 p-md-5 border-0 shadow-sm" style="border-radius: 16px;">
+            <!-- Header -->
+            <div class="mb-4 pb-3 border-bottom">
+                <h3 class="fw-bold text-dark mb-1" style="letter-spacing: -0.02em;">Tạo Tài Khoản &amp; Đăng Ký Face ID</h3>
+                <p class="text-muted small mb-0">
+                    Cung cấp thông tin nhân sự và nạp 3 góc khuôn mặt để hệ thống nhận diện AI cấp quyền mở cửa tự động.
+                </p>
+            </div>
+
+            <form method="post" action="{% url 'register' %}" enctype="multipart/form-data" id="registerForm">
+                {% csrf_token %}
+
+                <div class="row g-4">
+                    <!-- Cột 1: Thông tin tài khoản (5 cols) -->
+                    <div class="col-lg-5">
+                        <div class="fw-semibold text-dark small mb-3 text-uppercase" style="letter-spacing: 0.05em; font-size: 0.76rem;">
+                            1. Thông Tin Cá Nhân
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label fw-semibold small text-secondary">Tên đăng nhập <span class="text-danger">*</span></label>
+                                <input type="text" name="username" class="form-control" placeholder="nguyenvana" required value="{{ form.username.value|default:'' }}" style="height: 42px; border-radius: 8px;">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold small text-secondary">Họ và tên hiển thị <span class="text-danger">*</span></label>
+                                <input type="text" name="fullname" class="form-control" placeholder="Nguyễn Văn A" required value="{{ form.fullname.value|default:'' }}" style="height: 42px; border-radius: 8px;">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-secondary">Email <span class="text-danger">*</span></label>
+                                <input type="email" name="email" class="form-control" placeholder="a@company.com" required value="{{ form.email.value|default:'' }}" style="height: 42px; border-radius: 8px;">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-secondary">Số điện thoại</label>
+                                <input type="tel" name="phone" class="form-control" placeholder="0912345678" value="{{ form.phone.value|default:'' }}" style="height: 42px; border-radius: 8px;">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-secondary">Mật khẩu <span class="text-danger">*</span></label>
+                                <input type="password" name="password" class="form-control" placeholder="Tối thiểu 4 ký tự" required style="height: 42px; border-radius: 8px;">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-secondary">Xác nhận mật khẩu <span class="text-danger">*</span></label>
+                                <input type="password" name="password_confirmation" class="form-control" placeholder="Nhập lại mật khẩu" required style="height: 42px; border-radius: 8px;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cột 2: Đăng tải 3 ảnh khuôn mặt (7 cols) -->
+                    <div class="col-lg-7">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="fw-semibold text-dark small text-uppercase" style="letter-spacing: 0.05em; font-size: 0.76rem;">
+                                2. Nạp 3 Góc Mặt AI
+                            </span>
+                            <span class="badge bg-light text-secondary border fw-normal" style="font-size: 0.72rem;">
+                                Tự kiểm tra 3 góc mặt
+                            </span>
+                        </div>
+
+                        <div class="p-3 bg-light rounded-3 border">
+                            <div class="row g-2">
+                                <!-- 1. Chính diện -->
+                                <div class="col-sm-4">
+                                    <div class="bg-white p-2.5 rounded-3 border h-100 text-center d-flex flex-column justify-content-between">
+                                        <div>
+                                            <div class="fw-semibold small text-dark mb-1.5" style="font-size: 0.8rem;">Chính diện</div>
+                                            <div class="mb-2 d-flex align-items-center justify-content-center bg-light rounded-2 border"
+                                                style="height: 110px; overflow: hidden; border-style: dashed !important;">
+                                                <div id="placeholderFront" class="text-muted px-1" style="font-size: 0.75rem;">
+                                                    <span class="d-block mb-1 text-secondary opacity-50"><i class="bi bi-camera fs-4"></i></span>
+                                                    Nhìn thẳng
+                                                </div>
+                                                <img id="previewFront" class="d-none w-100 h-100" style="object-fit: cover;" alt="Chính diện">
+                                            </div>
+                                        </div>
+                                        <input type="file" name="face_front" id="faceFrontInput" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
+                                    </div>
+                                </div>
+
+                                <!-- 2. Quay trái -->
+                                <div class="col-sm-4">
+                                    <div class="bg-white p-2.5 rounded-3 border h-100 text-center d-flex flex-column justify-content-between">
+                                        <div>
+                                            <div class="fw-semibold small text-dark mb-1.5" style="font-size: 0.8rem;">Quay trái (~25°)</div>
+                                            <div class="mb-2 d-flex align-items-center justify-content-center bg-light rounded-2 border"
+                                                style="height: 110px; overflow: hidden; border-style: dashed !important;">
+                                                <div id="placeholderLeft" class="text-muted px-1" style="font-size: 0.75rem;">
+                                                    <span class="d-block mb-1 text-secondary opacity-50"><i class="bi bi-arrow-left fs-4"></i></span>
+                                                    Nghiêng trái
+                                                </div>
+                                                <img id="previewLeft" class="d-none w-100 h-100" style="object-fit: cover;" alt="Quay trái">
+                                            </div>
+                                        </div>
+                                        <input type="file" name="face_left" id="faceLeftInput" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
+                                    </div>
+                                </div>
+
+                                <!-- 3. Quay phải -->
+                                <div class="col-sm-4">
+                                    <div class="bg-white p-2.5 rounded-3 border h-100 text-center d-flex flex-column justify-content-between">
+                                        <div>
+                                            <div class="fw-semibold small text-dark mb-1.5" style="font-size: 0.8rem;">Quay phải (~25°)</div>
+                                            <div class="mb-2 d-flex align-items-center justify-content-center bg-light rounded-2 border"
+                                                style="height: 110px; overflow: hidden; border-style: dashed !important;">
+                                                <div id="placeholderRight" class="text-muted px-1" style="font-size: 0.75rem;">
+                                                    <span class="d-block mb-1 text-secondary opacity-50"><i class="bi bi-arrow-right fs-4"></i></span>
+                                                    Nghiêng phải
+                                                </div>
+                                                <img id="previewRight" class="d-none w-100 h-100" style="object-fit: cover;" alt="Quay phải">
+                                            </div>
+                                        </div>
+                                        <input type="file" name="face_right" id="faceRightInput" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="text-muted mt-3 small" style="font-size: 0.75rem; line-height: 1.5;">
+                                Ảnh chân dung sẽ được lưu trữ an toàn và dùng để nhận diện khuôn mặt mở cửa phòng họp.
+                            </div>
+
+                            <div class="form-check mt-2 pt-2 border-top">
+                                <input class="form-check-input" type="checkbox" name="use_demo_face" value="1" id="useDemoFace">
+                                <label class="form-check-label small text-secondary" for="useDemoFace">
+                                    Tùy chọn: Dùng dữ liệu Face ID mẫu (bỏ qua tải ảnh nếu thử nghiệm nhanh)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="mt-4 pt-3 border-top d-flex justify-content-between align-items-center">
+                    <span class="text-muted small">Đã có tài khoản? <a href="{% url 'login' %}" class="fw-semibold text-primary text-decoration-none">Đăng nhập</a></span>
+                    <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold" style="border-radius: 8px;">
+                        Hoàn tất đăng ký
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/face_enroll.js' %}"></script>
+{% endblock %}

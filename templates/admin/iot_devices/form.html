@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if is_edit %}Sửa Thiết Bị IoT - SpaceBook Admin{% else %}Thêm Thiết Bị IoT Mới - SpaceBook Admin{% endif %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="card-custom p-4 p-md-5">
+            <div class="d-flex align-items-center mb-4 pb-3 border-bottom gap-3">
+                <a href="{% url 'admin_iot_devices_list' %}" class="btn btn-outline-secondary btn-sm" title="Quay lại">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+                <h3 class="fw-bold text-dark mb-0">{% if is_edit %}Chỉnh Sửa Thiết Bị IoT: {{ device.name }}{% else %}Thêm Thiết Bị IoT Mới{% endif %}</h3>
+            </div>
+
+            <form method="post">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small text-secondary">Phòng họp lắp đặt <span class="text-danger">*</span></label>
+                    {{ form.hall }}
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-7">
+                        <label class="form-label fw-semibold small text-secondary">Tên thiết bị IoT <span class="text-danger">*</span></label>
+                        {{ form.name }}
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold small text-secondary">Mã định danh (code) <span class="text-danger">*</span></label>
+                        {{ form.code }}
+                        <div class="text-muted mt-1" style="font-size: 0.75rem;">Ví dụ: <code>light</code>, <code>fan</code>, <code>dht_sensor</code>, <code>fire_sensor</code></div>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold small text-secondary">Loại thiết bị IoT <span class="text-danger">*</span></label>
+                        {{ form.device_type }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small text-secondary">Trạng thái kết nối</label>
+                        {{ form.is_online }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold small text-secondary">Chân GPIO</label>
+                        {{ form.gpio_pin }}
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+                    <a href="{% url 'admin_iot_devices_list' %}" class="btn btn-outline-secondary">Hủy bỏ</a>
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-save"></i> {% if is_edit %}Lưu Thay Đổi{% else %}Thêm Thiết Bị IoT{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

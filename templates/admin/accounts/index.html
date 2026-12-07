@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+
+{% block title %}Quản lý Tài Khoản - SpaceBook Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
+    <div>
+        <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">Quản Lý Tài Khoản Nhân Sự</h2>
+    </div>
+    <div>
+        <a href="{% url 'register' %}" class="btn btn-primary btn-sm">
+            Tạo tài khoản mới
+        </a>
+    </div>
+</div>
+
+<div class="card-custom overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-custom align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-4" style="width: 60px;">#ID</th>
+                    <th>Nhân sự</th>
+                    <th>Liên hệ</th>
+                    <th class="text-center" style="min-width: 240px;">Khuôn mặt Face ID</th>
+                    <th class="text-end pe-4" style="width: 110px;">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for acc in accounts %}
+                <tr>
+                    <td class="ps-4 fw-medium text-muted" style="font-size: 0.82rem;">#{{ acc.id }}</td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2.5">
+                            {% if acc.avatar_url %}
+                            <img src="{{ acc.avatar_url }}" alt="Face" class="rounded-circle border" style="width: 34px; height: 34px; object-fit: cover;">
+                            {% else %}
+                            <div class="user-avatar-circle" style="width: 34px; height: 34px; font-size: 0.82rem;">
+                                {{ acc.fullname|slice:":1"|upper }}
+                            </div>
+                            {% endif %}
+                            <div class="min-w-0">
+                                <div class="fw-semibold text-dark text-truncate">{{ acc.fullname }}</div>
+                                <div class="text-muted small" style="font-size: 0.75rem;">@{{ acc.username }}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="text-dark small">{{ acc.email|default:'-' }}</div>
+                        <div class="text-muted small" style="font-size: 0.75rem;">{{ acc.phone|default:'-' }}</div>
+                    </td>
+                    <td class="text-center nowrap">
+                        <div class="d-inline-flex flex-wrap align-items-center justify-content-center gap-1.5">
+                            {% if acc.face_submission %}
+                            {% if acc.face_submission.photo_url %}<a href="{{ acc.face_submission.photo_url }}" target="_blank" rel="noopener">Xem ảnh</a>{% endif %}
+                            <span>Chờ duyệt</span>
+                            <form method="post" action="{% url 'review_face_submission' acc.pk acc.face_submission.pk %}">
+                                {% csrf_token %}
+                                <button class="btn btn-primary btn-sm" name="decision" value="approve">Duyệt</button>
+                                <button class="btn btn-outline-danger btn-sm" name="decision" value="reject">Từ chối</button>
+                            </form>
+                            {% elif acc.face_enrolled %}Đã kích hoạt{% else %}Chưa đăng ký{% endif %}
+                        </div>
+                    </td>
+                    <td class="text-end pe-4 nowrap">
+                        <form method="post" action="{% url 'admin_account_delete' acc.id %}" class="d-inline m-0" onsubmit="return confirm('Xóa tài khoản này khỏi hệ thống?')">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-danger btn-sm" title="Xóa tài khoản">
+                                Xóa
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-5">
+                        Chưa có tài khoản nào khác trong hệ thống.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="pb-3">
+        {% include 'includes/pagination.html' %}
+    </div>
+</div>
+{% endblock %}

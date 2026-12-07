@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block title %}Lời Mời Tham Gia Cuộc Họp - SpaceBook IoT{% endblock %}
+
+{% block content %}
+<!-- Header & Action -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
+    <div>
+        <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">Hộp Thư Lời Mời Họp</h2>
+    </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Chờ bạn phản hồi</span>
+            <div class="stat-value {% if pending_count %}text-warning{% else %}text-muted{% endif %}">{{ pending_count }} <span class="fs-6 text-muted fw-normal">thư mời</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Cần xác nhận tham gia</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Đã đồng ý tham gia</span>
+            <div class="stat-value text-success">{{ accepted_count }} <span class="fs-6 text-muted fw-normal">cuộc họp</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Đã cấp quyền mở cửa & điểm danh</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Đã từ chối</span>
+            <div class="stat-value text-danger">{{ declined_count }} <span class="fs-6 text-muted fw-normal">lời mời</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Không thể sắp xếp tham gia</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Tổng lời mời</span>
+            <div class="stat-value">{{ total_invites }} <span class="fs-6 text-muted fw-normal">lượt</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Từ tất cả phòng ban</div>
+        </div>
+    </div>
+</div>
+
+<!-- Table Card -->
+<div class="card-custom overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-custom align-middle">
+            <thead>
+                <tr>
+                    <th class="ps-4">Cuộc họp</th>
+                    <th>Phòng họp</th>
+                    <th>Chủ trì</th>
+                    <th>Khung giờ</th>
+                    <th class="text-center">Phản hồi của bạn</th>
+                    <th class="text-end pe-4">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inv in invitations %}
+                <tr>
+                    <td class="ps-4">
+                        <div class="fw-semibold text-dark">{{ inv.booking.title }}</div>
+                        <div class="small text-muted" style="font-size: 0.75rem;">
+                            {{ inv.booking.content|default:'Trao đổi công việc nội bộ'|truncatechars:50 }}
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge bg-light text-dark border">{{ inv.booking.hall.name }}</span>
+                    </td>
+                    <td class="nowrap">
+                        <div class="fw-medium text-dark">{{ inv.booking.user.fullname }}</div>
+                        <div class="small text-muted" style="font-size: 0.72rem;">{{ inv.booking.user.email|default:"" }}</div>
+                    </td>
+                    <td class="nowrap">
+                        <div class="fw-medium text-dark">{{ inv.booking.start_at|date:"H:i d/m" }}</div>
+                        <div class="small text-muted" style="font-size: 0.75rem;">đến {{ inv.booking.end_at|date:"H:i d/m" }}</div>
+                    </td>
+                    <td class="text-center nowrap">
+                        {% if inv.invite_status == 'ACCEPTED' %}
+                        <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đã đồng ý</span>
+                        {% elif inv.invite_status == 'DECLINED' %}
+                        <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Đã từ chối</span>
+                        {% else %}
+                        <span class="status-pill status-pill-warning"><span class="status-pill-dot"></span>Chờ bạn phản hồi</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end pe-4 nowrap">
+                        <a href="{% url 'meeting_invite_respond' inv.invite_token %}" class="btn btn-sm {% if inv.invite_status == 'PENDING' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                            {% if inv.invite_status == 'PENDING' %}
+                            <i class="bi bi-reply me-1"></i> Phản hồi
+                            {% else %}
+                            Xem lại
+                            {% endif %}
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-5 text-muted small">
+                        <i class="bi bi-envelope-open fs-1 mb-2 d-block text-secondary"></i>
+                        Hiện không có lời mời họp nào được gửi đến bạn.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

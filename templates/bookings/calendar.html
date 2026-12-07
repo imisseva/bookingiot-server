@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block title %}Lịch Họp Chung - SpaceBook IoT{% endblock %}
+
+{% block content %}
+<!-- Header & Action -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
+    <div>
+        <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">Lịch Họp Chung Toàn Cơ Quan</h2>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'booking_create' %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-calendar-plus me-1"></i> Đăng ký mượn phòng
+        </a>
+    </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Tổng cuộc họp đã duyệt</span>
+            <div class="stat-value text-primary">{{ total_approved }} <span class="fs-6 text-muted fw-normal">cuộc họp</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Toàn bộ lịch trên hệ thống</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Diễn ra hôm nay</span>
+            <div class="stat-value text-success">{{ today_count }} <span class="fs-6 text-muted fw-normal">phiên</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Các cuộc họp trong ngày</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Không gian họp</span>
+            <div class="stat-value">{{ halls|length }} <span class="fs-6 text-muted fw-normal">phòng</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Đang hoạt động trong cơ quan</div>
+        </div>
+    </div>
+</div>
+
+<!-- Room Filter Tabs -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div class="nav nav-segmented" role="tablist">
+        <a href="{% url 'calendar_view' %}" class="nav-link {% if not selected_hall %}active{% endif %}">
+            Tất cả phòng ({{ total_approved }})
+        </a>
+        {% for h in halls %}
+        <a href="{% url 'calendar_view' %}?hall_id={{ h.id }}" class="nav-link {% if selected_hall and selected_hall.id == h.id %}active{% endif %}">
+            {{ h.name }}
+        </a>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Table Card -->
+<div class="card-custom overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-custom align-middle">
+            <thead>
+                <tr>
+                    <th class="ps-4">Cuộc họp</th>
+                    <th>Phòng họp</th>
+                    <th>Khung giờ</th>
+                    <th>Chủ trì</th>
+                    <th class="text-center">Số người</th>
+                    <th class="text-end pe-4">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for booking in approved_bookings %}
+                <tr>
+                    <td class="ps-4">
+                        <div class="fw-semibold text-dark">{{ booking.title }}</div>
+                        {% if booking.content %}
+                        <div class="small text-muted" style="font-size: 0.75rem;">{{ booking.content|truncatechars:50 }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge bg-light text-dark border">{{ booking.hall.name }}</span>
+                    </td>
+                    <td class="nowrap">
+                        <div class="fw-medium text-dark">{{ booking.start_at|date:"H:i d/m" }}</div>
+                        <div class="small text-muted" style="font-size: 0.75rem;">đến {{ booking.end_at|date:"H:i d/m" }}</div>
+                    </td>
+                    <td class="nowrap">
+                        <div class="small text-secondary">{{ booking.user.fullname }}</div>
+                    </td>
+                    <td class="text-center nowrap">
+                        <span class="badge bg-light text-secondary border">{{ booking.participants.count }} người</span>
+                    </td>
+                    <td class="text-end pe-4 nowrap">
+                        {% if user.id == booking.user_id or user.role == 'Admin' %}
+                        <a href="{% url 'booking_manage' booking.id %}" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-gear me-1"></i> Quản lý
+                        </a>
+                        {% else %}
+                        <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đã duyệt</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-5 text-muted small">
+                        <i class="bi bi-calendar-event fs-1 mb-2 d-block text-secondary"></i>
+                        Không có cuộc họp nào phù hợp với bộ lọc đã chọn.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

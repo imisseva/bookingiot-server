@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+
+{% block title %}Quản lý Trang Thiết Bị - SpaceBook Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
+    <div>
+        <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">Quản Lý Trang Thiết Bị & Vật Tư</h2>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#importExcelModal">
+            Nhập file Excel
+        </button>
+        <a href="{% url 'admin_equipment_create' %}" class="btn btn-primary btn-sm">
+            Thêm thiết bị
+        </a>
+    </div>
+</div>
+
+<div class="card-custom overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-custom align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-4">#ID</th>
+                    <th>Tên thiết bị</th>
+                    <th>Phân loại</th>
+                    <th>Phòng họp bố trí</th>
+                    <th class="text-center nowrap">Tình trạng</th>
+                    <th class="text-end pe-4 nowrap">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for eq in equipments %}
+                <tr>
+                    <td class="ps-4 fw-medium text-muted nowrap" style="font-size: 0.82rem;">#{{ eq.id }}</td>
+                    <td class="fw-semibold text-dark">{{ eq.name }}</td>
+                    <td class="nowrap">
+                        <span class="badge bg-light text-dark border">
+                            {{ eq.type }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if eq.hall %}
+                        <a href="{% url 'hall_detail' eq.hall.id %}" class="text-decoration-none fw-medium text-dark hover-primary">
+                            {{ eq.hall.name }}
+                        </a>
+                        {% else %}
+                        <span class="text-muted fst-italic">Trong kho</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center nowrap">
+                        {% if eq.status %}
+                        <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Sẵn sàng</span>
+                        {% else %}
+                        <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Cần bảo trì</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end pe-4 nowrap">
+                        <div class="d-inline-flex gap-1.5 align-items-center">
+                            <a href="{% url 'admin_equipment_edit' eq.id %}" class="btn btn-outline-secondary btn-sm">
+                                Sửa
+                            </a>
+                            <form method="post" action="{% url 'admin_equipment_delete' eq.id %}" class="d-inline m-0" onsubmit="return confirm('Bạn có chắc muốn xóa thiết bị này khỏi hệ thống?')">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-danger btn-sm">
+                                    Xóa
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4 fst-italic">Chưa có thiết bị nào trong hệ thống.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="pb-3">
+        {% include 'includes/pagination.html' %}
+    </div>
+</div>
+
+<!-- Modal Nhập Excel / CSV -->
+<div class="modal fade" id="importExcelModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content card-custom border-0">
+            <div class="modal-header border-bottom">
+                <h6 class="modal-title fw-bold text-dark">Nhập Danh Sách Từ Excel / CSV</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" action="{% url 'admin_equipment_import_excel' %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <p class="text-muted small mb-3">Tải lên tệp <code>.xlsx</code> hoặc <code>.csv</code> chứa các cột: <code>Tên thiết bị</code>, <code>Loại</code>, <code>Phòng họp</code>, <code>Tình trạng</code>.</p>
+                    <input type="file" name="excel_file" class="form-control" accept=".xlsx, .xls, .csv" required>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Tải lên & Nhập</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

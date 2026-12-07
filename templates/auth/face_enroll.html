@@ -1,0 +1,303 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Hồ sơ Khuôn mặt Face ID - SpaceBook IoT{% endblock %}
+
+{% block content %}
+{% if face_pending %}<p class="alert alert-info">Hồ sơ Face ID đang chờ duyệt.</p>{% endif %}
+<div class="row justify-content-center my-3">
+    <div class="col-lg-9 col-12">
+        <div class="card-custom p-4 p-md-5 border-0 shadow-sm" style="border-radius: 16px;">
+            <!-- Header -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom gap-3">
+                <div>
+                    <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">
+                        {% if is_admin_manage %}
+                        Quản Lý Face ID Nhân Sự
+                        {% else %}
+                        Hồ Sơ Khuôn Mặt AI (Face ID)
+                        {% endif %}
+                    </h2>
+                    {% if is_admin_manage %}
+                    <div class="text-muted small mt-1">
+                        Tài khoản: <strong class="text-dark">{{ target_user.fullname }}</strong> (@{{ target_user.username }})
+                    </div>
+                    {% else %}
+                    <div class="text-muted small mt-1">
+                        Quản lý dữ liệu sinh trắc học mở khóa cửa phòng họp tự động và điểm danh AI
+                    </div>
+                    {% endif %}
+                </div>
+                <div>
+                    {% if has_face_id %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-1.5 rounded-pill" style="font-size: 0.8rem;">
+                        <span class="status-pill-dot bg-success d-inline-block me-1" style="width: 7px; height: 7px;"></span>Đã kích hoạt Face ID
+                    </span>
+                    {% else %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-1.5 rounded-pill" style="font-size: 0.8rem;">
+                        <span class="status-pill-dot bg-warning d-inline-block me-1" style="width: 7px; height: 7px;"></span>Chưa đăng ký Face ID
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Thẻ quản lý Face ID hiện tại (khi đã đăng ký) -->
+            {% if has_face_id %}
+            <div class="p-3.5 mb-4 rounded-3 border bg-white d-flex flex-wrap align-items-center justify-content-between gap-3" style="padding: 1rem 1.25rem;">
+                <div class="d-flex align-items-center gap-3">
+                    {% if target_user.avatar_url %}
+                    <img src="{{ target_user.avatar_url }}" class="rounded-circle border" style="width: 54px; height: 54px; object-fit: cover;" alt="Face profile">
+                    {% elif face_profile and face_profile.photo_url %}
+                    <img src="{{ face_profile.photo_url }}" class="rounded-circle border" style="width: 54px; height: 54px; object-fit: cover;" alt="Face profile">
+                    {% else %}
+                    <div style="width: 54px; height: 54px; border-radius: 50%; background: #ecfdf5; color: #059669; display: flex; align-items: center; justify-content: center; font-size: 1.35rem;">
+                        <i class="bi bi-person-check-fill"></i>
+                    </div>
+                    {% endif %}
+                    <div>
+                        <div class="fw-bold text-dark" style="font-size: 0.95rem;">
+                            Hồ sơ Face ID của {{ target_user.fullname }} đang hoạt động
+                        </div>
+                        <div class="text-muted small mt-0.5" style="font-size: 0.79rem;">
+                            {% if face_profile %}
+                            Model {{ face_profile.model_name|default:"ResNet34-512d" }} ({{ face_profile.samples_count|default:3 }} góc mặt) &bull; Cập nhật lúc {{ face_profile.updated_at|date:"H:i - d/m/Y" }}
+                            {% elif target_user.face_enrolled_at %}
+                            Cập nhật lúc {{ target_user.face_enrolled_at|date:"H:i - d/m/Y" }}
+                            {% else %}
+                            Đã lưu trữ vector sinh trắc học 512 chiều
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="button" id="btnToggleReenroll" class="btn btn-outline-primary btn-sm px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5" style="border-radius: 8px;">
+                        <i class="bi bi-arrow-repeat"></i>
+                        <span id="btnToggleReenrollLabel">
+                            {% if force_open_form %}Ẩn khung cập nhật{% else %}Cập nhật lại Face ID{% endif %}
+                        </span>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-sm px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5" style="border-radius: 8px;" data-bs-toggle="modal" data-bs-target="#deleteFaceIdModal">
+                        <i class="bi bi-trash3"></i>
+                        <span>Xóa Face ID</span>
+                    </button>
+                </div>
+            </div>
+            {% else %}
+            <div class="alert alert-warning border-0 bg-warning-subtle text-dark d-flex align-items-center gap-3 mb-4 py-3 px-3.5" style="border-radius: 12px;">
+                <i class="bi bi-person-bounding-box fs-4 text-warning-emphasis"></i>
+                <div style="font-size: 0.85rem;">
+                    <strong>Chưa có dữ liệu khuôn mặt Face ID.</strong>
+                    Hãy dùng điện thoại quét mã QR bên dưới hoặc tải lên đủ 3 góc mặt (Chính diện, Quay trái, Quay phải) để kích hoạt mở cửa phòng họp tự động.
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Khu vực Đăng ký mới / Cập nhật lại Face ID -->
+            {% if force_open_form %}
+            <div id="reenrollSection">
+            {% else %}
+            <div id="reenrollSection" class="d-none">
+            {% endif %}
+                {% if has_face_id %}
+                <div class="d-flex align-items-center justify-content-between mb-3 pt-2 border-top">
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">Cập nhật lại dữ liệu khuôn mặt mới</h6>
+                        <div class="text-muted small" style="font-size: 0.78rem;">Dữ liệu Face ID mới sau khi xác thực 3 góc mặt sẽ tự động ghi đè lên hồ sơ cũ</div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- QR Mobile Scan Card -->
+                <div class="p-4 mb-4 rounded-3 border bg-white">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div>
+                            <div class="fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 0.98rem;">
+                                <i class="bi bi-qr-code-scan text-primary"></i>
+                                Quét mã QR bằng điện thoại để chụp lại 3 góc mặt
+                            </div>
+                            <div class="text-muted small mt-0.5" style="font-size: 0.8rem;">
+                                Dùng camera điện thoại chụp trực tiếp 3 góc (Chính diện, Quay trái, Quay phải) rồi tự động đồng bộ về đây.
+                            </div>
+                        </div>
+                        <button type="button" id="btnShowQrEnroll" class="btn btn-outline-primary btn-sm px-3 fw-semibold" style="border-radius: 8px;">
+                            <i class="bi bi-phone me-1"></i> Tạo mã QR quét mặt
+                        </button>
+                    </div>
+
+                    <div id="qrEnrollPanel" class="d-none mt-3 pt-3 border-top">
+                        <div class="row g-4 align-items-center">
+                            <div class="col-md-auto text-center">
+                                <div id="qrCodeBox" class="p-3 bg-white border rounded-3 d-inline-flex align-items-center justify-content-center shadow-sm" style="min-width: 196px; min-height: 196px;">
+                                    <span class="text-muted small">Đang tạo mã QR...</span>
+                                </div>
+                                <div class="mt-2">
+                                    <span id="qrStatusBadge" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-1" style="font-size: 0.74rem;">
+                                        <span class="spinner-grow spinner-grow-sm me-1" style="width: 0.55rem; height: 0.55rem;" role="status"></span>
+                                        Đang chờ điện thoại quét...
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="col-md">
+                                <div class="small fw-semibold text-dark mb-1">1. Mở camera điện thoại hoặc Zalo/QR Scanner để quét mã bên cạnh</div>
+                                <div class="text-muted small mb-3" style="font-size: 0.78rem;">
+                                    Mã QR có hiệu lực trong 10 phút và gắn trực tiếp với tài khoản <strong>{{ target_user.fullname|default:target_user.username }}</strong> (không cần đăng nhập lại trên điện thoại).
+                                </div>
+
+                                <label for="qrBaseOriginInput" class="form-label small fw-semibold text-secondary mb-1" style="font-size: 0.76rem;">
+                                    Địa chỉ kết nối từ điện thoại:
+                                </label>
+                                <div class="input-group input-group-sm mb-2">
+                                    <input type="text" id="qrBaseOriginInput" class="form-control font-monospace" placeholder="http://192.168.1.x:8000">
+                                    <button type="button" id="btnApplyQrOrigin" class="btn btn-outline-secondary">Cập nhật QR</button>
+                                    <button type="button" id="btnCopyQrLink" class="btn btn-outline-secondary" title="Sao chép link">
+                                        <i class="bi bi-clipboard"></i>
+                                    </button>
+                                </div>
+                                <div id="qrLocalhostHint" class="alert alert-info py-2 px-3 small mb-2 d-none" style="font-size: 0.76rem; border-radius: 8px;">
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    Bạn đang mở web bằng <code>localhost</code>. Điện thoại sẽ không truy cập được <code>localhost</code> — hãy đổi thành IP Wi-Fi của máy tính (ví dụ <code>http://192.168.1.33:8000</code>) hoặc đường dẫn <code>https://...</code> đang dùng rồi bấm <strong>Cập nhật QR</strong>.
+                                </div>
+                                <div class="text-muted text-truncate small" style="font-size: 0.74rem;">
+                                    Link: <a id="qrTargetLink" href="#" target="_blank" class="text-decoration-none font-monospace"></a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form upload 3 góc mặt -->
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+
+                    <div class="p-4 mb-4 bg-light rounded-3 border">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="fw-semibold text-dark small text-uppercase" style="letter-spacing: 0.05em; font-size: 0.76rem;">
+                                Hoặc tải lên 3 ảnh góc mặt từ thiết bị:
+                            </span>
+                            <span class="badge bg-white text-secondary border fw-normal" style="font-size: 0.72rem;">
+                                Tự kiểm tra 3 góc mặt AI
+                            </span>
+                        </div>
+
+                        <div class="row g-3">
+                            <!-- Ảnh 1: Chính diện -->
+                            <div class="col-md-4">
+                                <div class="bg-white p-3 rounded-3 border h-100 text-center d-flex flex-column justify-content-between">
+                                    <div>
+                                        <div class="fw-semibold small text-dark mb-2">1. Chính diện</div>
+                                        <div class="mb-2.5 d-flex align-items-center justify-content-center bg-light rounded-2 border" style="height: 135px; overflow: hidden; border-style: dashed !important;">
+                                            <div id="placeholderFront" class="text-muted small px-2">
+                                                <span class="d-block mb-1 text-secondary opacity-50"><i class="bi bi-camera fs-3"></i></span>
+                                                Nhìn thẳng
+                                            </div>
+                                            <img id="previewFront" class="d-none w-100 h-100" style="object-fit: cover;" alt="Chính diện">
+                                        </div>
+                                    </div>
+                                    <input type="file" name="face_front" id="faceFrontInput" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
+                                </div>
+                            </div>
+
+                            <!-- Ảnh 2: Quay trái -->
+                            <div class="col-md-4">
+                                <div class="bg-white p-3 rounded-3 border h-100 text-center d-flex flex-column justify-content-between">
+                                    <div>
+                                        <div class="fw-semibold small text-dark mb-2">2. Quay trái (~25°)</div>
+                                        <div class="mb-2.5 d-flex align-items-center justify-content-center bg-light rounded-2 border" style="height: 135px; overflow: hidden; border-style: dashed !important;">
+                                            <div id="placeholderLeft" class="text-muted small px-2">
+                                                <span class="d-block mb-1 text-secondary opacity-50"><i class="bi bi-arrow-left fs-3"></i></span>
+                                                Nghiêng trái
+                                            </div>
+                                            <img id="previewLeft" class="d-none w-100 h-100" style="object-fit: cover;" alt="Quay trái">
+                                        </div>
+                                    </div>
+                                    <input type="file" name="face_left" id="faceLeftInput" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
+                                </div>
+                            </div>
+
+                            <!-- Ảnh 3: Quay phải -->
+                            <div class="col-md-4">
+                                <div class="bg-white p-3 rounded-3 border h-100 text-center d-flex flex-column justify-content-between">
+                                    <div>
+                                        <div class="fw-semibold small text-dark mb-2">3. Quay phải (~25°)</div>
+                                        <div class="mb-2.5 d-flex align-items-center justify-content-center bg-light rounded-2 border" style="height: 135px; overflow: hidden; border-style: dashed !important;">
+                                            <div id="placeholderRight" class="text-muted small px-2">
+                                                <span class="d-block mb-1 text-secondary opacity-50"><i class="bi bi-arrow-right fs-3"></i></span>
+                                                Nghiêng phải
+                                            </div>
+                                            <img id="previewRight" class="d-none w-100 h-100" style="object-fit: cover;" alt="Quay phải">
+                                        </div>
+                                    </div>
+                                    <input type="file" name="face_right" id="faceRightInput" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
+                                </div>
+                            </div>
+                        </div>
+
+
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{{ back_url }}" class="btn btn-outline-secondary px-3" style="border-radius: 8px;">Quay lại</a>
+                        <button type="submit" class="btn btn-primary px-4 fw-semibold" style="border-radius: 8px;">
+                            <i class="bi bi-check2-circle me-1"></i>
+                            {% if has_face_id %}Lưu &amp; Cập nhật lại Face ID{% else %}Đăng ký Face ID{% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            {% if has_face_id and not force_open_form %}
+            <div id="collapsedBackBar" class="d-flex justify-content-end pt-2">
+                <a href="{{ back_url }}" class="btn btn-outline-secondary btn-sm px-3" style="border-radius: 8px;">Quay lại</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Modal xác nhận xóa Face ID -->
+{% if has_face_id %}
+<div class="modal fade" id="deleteFaceIdModal" tabindex="-1" aria-labelledby="deleteFaceIdModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius: 14px;">
+            <div class="modal-header border-bottom px-4 py-3">
+                <h5 class="modal-title fw-bold text-dark mb-0" id="deleteFaceIdModalLabel">
+                    <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Xác nhận xóa Face ID
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <p class="text-secondary mb-2" style="font-size: 0.9rem;">
+                    Bạn có chắc chắn muốn xóa dữ liệu nhận diện khuôn mặt Face ID của tài khoản <strong class="text-dark">{{ target_user.fullname }} (@{{ target_user.username }})</strong> không?
+                </p>
+                <div class="p-2.5 rounded-3 bg-danger-subtle text-danger small" style="padding: 0.65rem 0.85rem; font-size: 0.8rem;">
+                    Vector sinh trắc học 512 chiều và ảnh mẫu trên hệ thống lưu trữ sẽ bị xóa ngay lập tức. Tài khoản này sẽ không thể quét mặt mở cửa phòng họp cho đến khi đăng ký lại Face ID mới.
+                </div>
+            </div>
+            <div class="modal-footer border-top px-4 py-2.5 bg-light" style="border-bottom-left-radius: 14px; border-bottom-right-radius: 14px;">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Hủy bỏ</button>
+                <form method="post" action="{{ delete_action_url }}" class="m-0 d-inline">
+                    {% csrf_token %}
+                    {% if is_admin_manage %}
+                    <input type="hidden" name="next" value="face_manage">
+                    {% endif %}
+                    <button type="submit" class="btn btn-danger btn-sm px-3 fw-semibold">
+                        <i class="bi bi-trash3-fill me-1"></i>Xóa Face ID ngay
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<div id="faceEnrollConfig"
+     data-qr-create-url="{% url 'face_qr_session_create' %}"
+     data-target-user-id="{{ target_user.id }}"
+     class="d-none"></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="{% static 'js/face_enroll.js' %}?v=3"></script>
+{% endblock %}

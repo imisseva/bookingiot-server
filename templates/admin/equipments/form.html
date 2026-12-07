@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if is_edit %}Sửa Thiết Bị - SpaceBook Admin{% else %}Thêm Thiết Bị Mới - SpaceBook Admin{% endif %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="card-custom p-4 p-md-5">
+            <div class="d-flex align-items-center mb-4 pb-3 border-bottom gap-3">
+                <a href="{% url 'admin_equipments_list' %}" class="btn btn-outline-secondary btn-sm" title="Quay lại">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+                <h3 class="fw-bold text-dark mb-0">{% if is_edit %}Chỉnh Sửa Thiết Bị: {{ equipment.name }}{% else %}Thêm Thiết Bị Mới{% endif %}</h3>
+            </div>
+
+            <form method="post">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small text-secondary">Tên thiết bị <span class="text-danger">*</span></label>
+                    {{ form.name }}
+                    {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors }}</div>{% endif %}
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-secondary">Loại thiết bị <span class="text-danger">*</span></label>
+                        {{ form.type }}
+                        {% if form.type.errors %}<div class="text-danger small mt-1">{{ form.type.errors }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-secondary">Tình trạng hoạt động <span class="text-danger">*</span></label>
+                        {{ form.status }}
+                        {% if form.status.errors %}<div class="text-danger small mt-1">{{ form.status.errors }}</div>{% endif %}
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold small text-secondary">Phòng họp bố trí (để trống nếu trong kho)</label>
+                    {{ form.hall }}
+                    {% if form.hall.errors %}<div class="text-danger small mt-1">{{ form.hall.errors }}</div>{% endif %}
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+                    <a href="{% url 'admin_equipments_list' %}" class="btn btn-outline-secondary">Hủy bỏ</a>
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-save"></i> {% if is_edit %}Lưu Thay Đổi{% else %}Tạo Thiết Bị{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

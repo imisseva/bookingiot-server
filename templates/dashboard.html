@@ -1,0 +1,457 @@
+{% extends 'base.html' %}
+
+{% block title %}Tổng quan Không Gian Họp - SpaceBook IoT{% endblock %}
+
+{% block content %}
+<!-- Top Face ID Notification if not enrolled -->
+{% if not user.face_enrolled %}
+<div class="card-custom mb-4 p-3 d-flex flex-row align-items-center justify-content-between flex-wrap gap-3 bg-white" style="border-left: 3px solid var(--sb-warning);">
+    <div class="d-flex align-items-center gap-2.5">
+        <span class="status-pill-dot bg-warning"></span>
+        <div>
+            <div class="fw-semibold text-dark" style="font-size: 0.88rem;">Tài khoản chưa nạp dữ liệu nhận diện khuôn mặt (Face ID)</div>
+            <div class="text-muted small" style="font-size: 0.78rem;">Camera tại cửa cần ảnh khuôn mặt để đối soát và tự động mở khóa cửa khi bạn tới họp.</div>
+        </div>
+    </div>
+    <a href="{% url 'face_enroll' %}" class="btn btn-sm btn-outline-secondary">
+        Nạp Face ID ngay
+    </a>
+</div>
+{% endif %}
+
+<!-- Compact Notice if user has pending invitations -->
+{% if my_invitations %}
+{% with pending_invites=my_invitations|length %}
+<div class="card-custom mb-4 p-3 d-flex flex-row align-items-center justify-content-between flex-wrap gap-3 bg-white" style="border-left: 3px solid var(--sb-dark);">
+    <div class="d-flex align-items-center gap-2.5">
+        <span class="status-pill-dot bg-dark"></span>
+        <div>
+            <div class="fw-semibold text-dark" style="font-size: 0.88rem;">Bạn có {{ pending_invites }} lời mời tham gia cuộc họp cần phản hồi</div>
+            <div class="text-muted small" style="font-size: 0.78rem;">Xác nhận tham dự để hệ thống cấp quyền mở cửa tự động vào khung giờ họp.</div>
+        </div>
+    </div>
+    <a href="#tab-invitations" data-bs-toggle="pill" onclick="activateTab('tab-invitations-btn')" class="btn btn-sm btn-primary">
+        Xem lời mời
+    </a>
+</div>
+{% endwith %}
+{% endif %}
+
+<!-- Top Header & Actions -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
+    <div>
+        <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">Không Gian Phòng Họp</h2>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'booking_create' %}" class="btn btn-primary btn-sm">
+            Đăng ký phòng họp
+        </a>
+    </div>
+</div>
+
+<!-- Quick Stats Overview Cards (Minimalist SaaS Style) -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Phòng họp sẵn sàng</span>
+            <div class="stat-value">{{ halls|length }} <span class="fs-6 text-muted fw-normal">phòng</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Không gian hội thảo thông minh</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Cuộc họp bạn chủ trì</span>
+            <div class="stat-value">{{ my_bookings|length }} <span class="fs-6 text-muted fw-normal">phiên</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Do bạn tạo và quản lý</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Lời mời tham dự</span>
+            <div class="stat-value">{{ my_invitations|length }} <span class="fs-6 text-muted fw-normal">thư mời</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Từ đồng nghiệp & đối tác</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-3">
+        <div class="card-custom p-3.5 h-100">
+            <span class="stat-label">Lịch họp chung đã duyệt</span>
+            <div class="stat-value">{{ approved_bookings|length }} <span class="fs-6 text-muted fw-normal">cuộc họp</span></div>
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">Toàn bộ lịch trên hệ thống</div>
+        </div>
+    </div>
+</div>
+
+<!-- Segmented Tab Navigation -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div class="nav nav-segmented" role="tablist">
+        <button class="nav-link active" id="tab-rooms-btn" data-bs-toggle="pill" data-bs-target="#tab-rooms" type="button" role="tab">
+            Phòng họp ({{ halls|length }})
+        </button>
+        <button class="nav-link" id="tab-mybookings-btn" data-bs-toggle="pill" data-bs-target="#tab-mybookings" type="button" role="tab">
+            <span class="d-none d-sm-inline">Bạn </span>Chủ trì ({{ my_bookings|length }})
+        </button>
+        <button class="nav-link" id="tab-invitations-btn" data-bs-toggle="pill" data-bs-target="#tab-invitations" type="button" role="tab">
+            Lời mời{% if my_invitations %} <span class="badge bg-dark text-white rounded-pill ms-1" style="font-size: 0.68rem;">{{ my_invitations|length }}</span>{% endif %}
+        </button>
+        <button class="nav-link" id="tab-approved-btn" data-bs-toggle="pill" data-bs-target="#tab-approved" type="button" role="tab">
+            Lịch chung ({{ approved_bookings|length }})
+        </button>
+    </div>
+</div>
+
+<!-- Tab Content Panels -->
+<div class="tab-content">
+
+    <!-- TAB 1: Danh sách Phòng họp -->
+    <div class="tab-pane fade show active" id="tab-rooms" role="tabpanel">
+        <div class="row g-4">
+            {% for hall in halls %}
+            <div class="col-md-6 col-lg-4">
+                <div class="card-custom card-interactive h-100 d-flex flex-column overflow-hidden">
+                    <!-- Ảnh bìa phòng họp -->
+                    <div class="position-relative overflow-hidden" style="height: 175px;">
+                        {% if hall.get_image_url %}
+                        <img src="{{ hall.get_image_url }}" class="w-100 h-100" alt="{{ hall.name }}" style="object-fit: cover;">
+                        {% else %}
+                        <div class="w-100 h-100 d-flex align-items-center justify-content-center bg-light text-muted small">
+                            {{ hall.name }}
+                        </div>
+                        {% endif %}
+
+                        <!-- Floating Status Pill -->
+                        <div class="position-absolute top-0 end-0 m-2.5">
+                            {% if hall.status == 'Được sử dụng' %}
+                            <span class="status-pill status-pill-active bg-white">
+                                <span class="status-pill-dot"></span>Sẵn sàng
+                            </span>
+                            {% elif hall.status == 'Đang bảo trì' %}
+                            <span class="status-pill status-pill-warning bg-white">
+                                <span class="status-pill-dot"></span>Bảo trì
+                            </span>
+                            {% else %}
+                            <span class="status-pill status-pill-danger bg-white">
+                                <span class="status-pill-dot"></span>Tạm ngưng
+                            </span>
+                            {% endif %}
+                        </div>
+
+                        <!-- Sức chứa -->
+                        <div class="position-absolute bottom-0 start-0 m-2.5">
+                            <span class="badge bg-dark bg-opacity-75 text-white" style="font-size: 0.72rem;">
+                                {{ hall.capacity }} chỗ ngồi
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 d-flex flex-column flex-grow-1">
+                        <!-- Tên phòng & Vị trí -->
+                        <div class="mb-2">
+                            <h5 class="fw-bold mb-0.5" style="font-size: 1rem;">
+                                <a href="{% url 'hall_detail' hall.id %}" class="text-decoration-none text-dark hover-primary">{{ hall.name }}</a>
+                            </h5>
+                            {% if hall.location %}
+                            <div class="text-muted small" style="font-size: 0.78rem;">
+                                {{ hall.location }}
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Trạm & Chế độ tự động -->
+                        <div class="d-flex align-items-center gap-2 py-1.5 mb-2 border-top border-bottom small text-muted" style="font-size: 0.74rem;">
+                            <div>
+                                {% if hall.node %}
+                                <span>Trạm: <strong class="text-dark">{{ hall.node.effective_device_id }}</strong></span>
+                                <span class="ms-1 {% if hall.node.is_online %}text-success{% else %}text-muted{% endif %}">
+                                    ● {% if hall.node.is_online %}Online{% else %}Offline{% endif %}
+                                </span>
+                                {% else %}
+                                <span>Chưa gắn trạm</span>
+                                {% endif %}
+                            </div>
+                            <span>•</span>
+                            <div>
+                                {% if hall.auto_mode %}
+                                <span class="text-dark fw-medium">Auto IoT</span>
+                                {% else %}
+                                <span>Thủ công</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Mô tả -->
+                        <p class="text-secondary small mb-3 flex-grow-1" style="line-height: 1.5; font-size: 0.82rem;">
+                            {{ hall.description|default:""|truncatechars:90 }}
+                        </p>
+
+                        <!-- Danh sách thiết bị -->
+                        <div class="mb-3">
+                            <div class="d-flex flex-wrap gap-1">
+                                {% for eq in hall.equipments.all|slice:":3" %}
+                                <span class="badge bg-light text-secondary border" style="font-size: 0.7rem;">{{ eq.name }}</span>
+                                {% empty %}
+                                <span class="badge bg-light text-muted border" style="font-size: 0.7rem;">Tiêu chuẩn</span>
+                                {% endfor %}
+                                {% if hall.equipments.count > 3 %}
+                                <span class="badge bg-light text-muted border" style="font-size: 0.7rem;">+{{ hall.equipments.count|add:"-3" }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Nút hành động -->
+                        <div class="mt-auto pt-3 border-top d-flex gap-2">
+                            <a href="{% url 'hall_detail' hall.id %}" class="btn btn-outline-secondary btn-sm flex-grow-1">
+                                {% if hall.user_can_control_now %}
+                                Điều khiển IoT
+                                {% else %}
+                                Chi tiết phòng
+                                {% endif %}
+                            </a>
+                            {% if hall.status == 'Được sử dụng' %}
+                            <a href="{% url 'booking_create' %}?hall_id={{ hall.id }}" class="btn btn-primary btn-sm px-3">
+                                Đặt phòng
+                            </a>
+                            {% else %}
+                            <button class="btn btn-light border text-muted btn-sm px-3" disabled>
+                                Tạm đóng
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12">
+                <div class="card-custom p-5 text-center text-muted">
+                    <div>Hiện chưa có phòng họp nào trong hệ thống.</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- TAB 2: Cuộc họp Bạn Chủ Trì -->
+    <div class="tab-pane fade" id="tab-mybookings" role="tabpanel">
+        <div class="card-custom overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-custom align-middle">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Cuộc họp</th>
+                            <th>Phòng họp</th>
+                            <th>Khung giờ</th>
+                            <th class="text-center">Xung đột</th>
+                            <th class="text-center">Trạng thái</th>
+                            <th class="text-end pe-4">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for mb in my_bookings %}
+                        <tr>
+                            <td class="ps-4">
+                                <div class="fw-semibold text-dark">{{ mb.title }}</div>
+                                <div class="small text-muted" style="font-size: 0.75rem;">{{ mb.participants.count }} thành viên được mời</div>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border">{{ mb.hall.name }}</span>
+                            </td>
+                            <td>
+                                <div class="fw-medium text-dark">{{ mb.start_at|date:"H:i d/m" }}</div>
+                                <div class="small text-muted" style="font-size: 0.75rem;">đến {{ mb.end_at|date:"H:i d/m" }}</div>
+                            </td>
+                            <td class="text-center">
+                                {% if mb.conflict %}
+                                <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Trùng lịch</span>
+                                {% else %}
+                                <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Hợp lệ</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                {% if mb.status == 'Duyệt' %}
+                                <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đã duyệt</span>
+                                {% elif mb.status == 'Dự bị' %}
+                                <span class="status-pill status-pill-warning"><span class="status-pill-dot"></span>Dự bị</span>
+                                {% elif mb.status == 'Từ Chối' %}
+                                <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Từ chối</span>
+                                {% else %}
+                                <span class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Chờ duyệt</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                {% if mb.status == 'Duyệt' %}
+                                <a href="{% url 'booking_manage' mb.id %}" class="btn btn-sm btn-primary">
+                                    Quản lý họp
+                                </a>
+                                {% else %}
+                                <a href="{% url 'booking_manage' mb.id %}" class="btn btn-sm btn-outline-secondary">
+                                    Chi tiết
+                                </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted small">
+                                Bạn chưa đăng ký cuộc họp nào. Bấm <strong>"Đăng ký phòng họp"</strong> để tạo lịch họp đầu tiên.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: Lời Mời Tham Gia -->
+    <div class="tab-pane fade" id="tab-invitations" role="tabpanel">
+        <div class="card-custom overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-custom align-middle">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Cuộc họp</th>
+                            <th>Phòng</th>
+                            <th>Chủ trì</th>
+                            <th>Khung giờ</th>
+                            <th class="text-center">Phản hồi của bạn</th>
+                            <th class="text-end pe-4">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for inv in my_invitations %}
+                        <tr>
+                            <td class="ps-4">
+                                <div class="fw-semibold text-dark">{{ inv.booking.title }}</div>
+                                <div class="small text-muted" style="font-size: 0.75rem;">{{ inv.booking.content|default:'Trao đổi công việc'|truncatechars:50 }}</div>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border">{{ inv.booking.hall.name }}</span>
+                            </td>
+                            <td>
+                                <span class="small text-secondary">{{ inv.booking.user.fullname }}</span>
+                            </td>
+                            <td>
+                                <div class="fw-medium text-dark">{{ inv.booking.start_at|date:"H:i d/m" }}</div>
+                                <div class="small text-muted" style="font-size: 0.75rem;">đến {{ inv.booking.end_at|date:"H:i d/m" }}</div>
+                            </td>
+                            <td class="text-center">
+                                {% if inv.invite_status == 'ACCEPTED' %}
+                                <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đã tham gia</span>
+                                {% elif inv.invite_status == 'DECLINED' %}
+                                <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Đã từ chối</span>
+                                {% else %}
+                                <span class="status-pill status-pill-warning"><span class="status-pill-dot"></span>Chờ bạn phản hồi</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                <a href="{% url 'meeting_invite_respond' inv.invite_token %}" class="btn btn-sm {% if inv.invite_status == 'PENDING' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                                    {% if inv.invite_status == 'PENDING' %}
+                                    Phản hồi
+                                    {% else %}
+                                    Xem lại
+                                    {% endif %}
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted small">
+                                Hiện không có lời mời họp nào đang chờ xử lý.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 4: Lịch Họp Chung Đã Duyệt -->
+    <div class="tab-pane fade" id="tab-approved" role="tabpanel">
+        <div class="card-custom overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-custom align-middle">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Cuộc họp</th>
+                            <th>Phòng họp</th>
+                            <th>Khung giờ</th>
+                            <th>Chủ trì</th>
+                            <th class="text-center">Số người</th>
+                            <th class="text-end pe-4">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for booking in approved_bookings %}
+                        <tr>
+                            <td class="ps-4">
+                                <div class="fw-semibold text-dark">{{ booking.title }}</div>
+                                {% if booking.content %}
+                                <div class="small text-muted" style="font-size: 0.75rem;">{{ booking.content|truncatechars:50 }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border">{{ booking.hall.name }}</span>
+                            </td>
+                            <td>
+                                <div class="fw-medium text-dark">{{ booking.start_at|date:"H:i d/m" }}</div>
+                                <div class="small text-muted" style="font-size: 0.75rem;">đến {{ booking.end_at|date:"H:i d/m" }}</div>
+                            </td>
+                            <td>
+                                <div class="small text-secondary">{{ booking.user.fullname }}</div>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-light text-secondary border">{{ booking.participants.count }} người</span>
+                            </td>
+                            <td class="text-end pe-4">
+                                {% if user.id == booking.user_id or user.role == 'Admin' %}
+                                <a href="{% url 'booking_manage' booking.id %}" class="btn btn-sm btn-outline-secondary">
+                                    Quản lý
+                                </a>
+                                {% else %}
+                                <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đã duyệt</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted small">
+                                Chưa có cuộc họp nào được phê duyệt trên hệ thống.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    function activateTab(tabBtnId) {
+        const btn = document.getElementById(tabBtnId);
+        if (btn) {
+            const tab = new bootstrap.Tab(btn);
+            tab.show();
+        }
+    }
+
+    // Tự động mở đúng tab khi URL có query param ?tab=mybookings / ?tab=invitations / ?tab=rooms
+    document.addEventListener('DOMContentLoaded', function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tabParam = urlParams.get('tab');
+        if (tabParam === 'mybookings') {
+            activateTab('tab-mybookings-btn');
+        } else if (tabParam === 'invitations') {
+            activateTab('tab-invitations-btn');
+        } else if (tabParam === 'rooms') {
+            activateTab('tab-rooms-btn');
+        } else if (tabParam === 'approved') {
+            activateTab('tab-approved-btn');
+        }
+    });
+</script>
+{% endblock %}

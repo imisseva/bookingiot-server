@@ -1,0 +1,12 @@
+{% if booking.approved_overlaps %}
+<span class="status-pill status-pill-danger">Phòng đã được đặt</span>
+{% for other in booking.approved_overlaps %}
+<div class="small text-secondary">{{ other.title }} · {{ other.start_at|date:"d/m H:i" }}–{% if other.start_at|date:"Ymd" != other.end_at|date:"Ymd" %}{{ other.end_at|date:"d/m " }}{% endif %}{{ other.end_at|date:"H:i" }}</div>
+{% endfor %}
+{% elif booking.waiting_overlaps %}
+<span class="status-pill status-pill-warning">Trùng với {{ booking.waiting_overlaps }} đơn đang chờ</span>
+{% elif booking.status == 'Đã Hủy' or booking.status == 'Từ Chối' %}
+<span class="text-muted">—</span>
+{% else %}
+<span class="status-pill status-pill-active">Hợp lệ</span>
+{% endif %}
