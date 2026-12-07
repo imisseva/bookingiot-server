@@ -13,6 +13,7 @@ class AgentState(TypedDict, total=False):
     messages: list[dict[str, str]]
     intent: str
     level: int | None
+    recheck_control: bool
     tool_name: str
     tool_result: dict[str, Any]
     action: str

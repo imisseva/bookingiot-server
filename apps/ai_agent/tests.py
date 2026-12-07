@@ -8,8 +8,9 @@ from django.test import RequestFactory, SimpleTestCase
 
 from apps.ai_agent import views
 from apps.ai_agent.graph.builder import get_agent_graph
-from apps.ai_agent.graph.router import chat_reply, classify, heuristic_route
+from apps.ai_agent.graph.router import chat_reply, classify, classify_claimed_control, heuristic_route
 from apps.ai_agent.services.llm_service import LLMTimeoutError
+from apps.ai_agent.services.agent_service import run_agent
 from apps.ai_agent.tools.iot_tools import is_iot_execution_enabled, issue_door_unlock_command, issue_level_command
 from apps.ai_agent.tools.device_tools import device_set_level
 
@@ -21,10 +22,26 @@ class RouterAndGraphTests(SimpleTestCase):
 
     @patch('apps.ai_agent.graph.router.complete_chat')
     @patch('apps.ai_agent.graph.router.llm_configured', return_value=True)
-    def test_explicit_light_command_skips_llm(self, _configured, mock_llm):
+    def test_explicit_light_skips_llm(self, _configured, mock_llm):
         route, latency = classify('Bật đèn lên')
         self.assertEqual((route['intent'], route['level'], latency), ('light', 100, 0))
         mock_llm.assert_not_called()
+
+    @patch('apps.ai_agent.graph.router.complete_chat', return_value=(
+        '{"intent":"chat","level":null,"control_evidence":null,"hall_name":null}', 7))
+    @patch('apps.ai_agent.graph.router.llm_configured', return_value=True)
+    def test_llm_can_decline_ambiguous_request(self, _configured, _llm):
+        route, _ = classify('Phòng hơi tối, cậu có thể làm gì được không?')
+        self.assertEqual(route['intent'], 'chat')
+
+    @patch('apps.ai_agent.graph.router.complete_chat', return_value=(
+        '{"intent":"light","level":100,"control_evidence":"phòng hơi tối","hall_name":null}', 7))
+    @patch('apps.ai_agent.graph.router.llm_configured', return_value=True)
+    def test_llm_handles_indirect_light_request(self, _configured, mock_llm):
+        route, _ = classify('Phòng hơi tối, cậu có thể làm gì được không?')
+        self.assertEqual((route['intent'], route['level']), ('light', 100))
+        prompt = json.loads(mock_llm.call_args.args[0][1]['content'])
+        self.assertEqual(prompt['rule_suggestion']['intent'], 'chat')
 
     def test_light_level(self):
         self.assertEqual(heuristic_route('Giảm đèn xuống 35%')['level'], 35)
@@ -53,6 +70,14 @@ class RouterAndGraphTests(SimpleTestCase):
     def test_llm_must_quote_actual_control_evidence(self, _configured, _llm):
         route, _ = classify('Câu hỏi chung về phòng họp')
         self.assertEqual(route['intent'], 'chat')
+
+    @patch('apps.ai_agent.graph.router.complete_chat', return_value=(
+        '{"intent":"light","level":100,"control_evidence":"lên một trăm phần trăm"}', 5))
+    @patch('apps.ai_agent.graph.router.llm_configured', return_value=True)
+    def test_claimed_control_can_recover_stt_device_typo(self, _configured, _llm):
+        route, _ = classify_claimed_control(
+            'hẹn lên một trăm phần trăm', 'Đã gửi lệnh đặt đèn thành 100%.')
+        self.assertEqual(route, {'intent': 'light', 'level': 100})
 
     @patch('apps.ai_agent.graph.router.complete_chat', return_value=(
         '{"intent":"light","level":100,"control_evidence":"phòng không tối","hall_name":null}', 5))
@@ -148,6 +173,64 @@ class ToolValidationAndPermissionsTests(SimpleTestCase):
 
 
 class DeviceGraphTests(SimpleTestCase):
+    @patch('apps.ai_agent.graph.nodes.device_set_level', return_value={
+        'ok': True, 'code': 'executed', 'command_id': 'cmd_1',
+        'message': 'Đã gửi lệnh đặt đèn thành 100%.'})
+    @patch('apps.ai_agent.graph.nodes.classify_claimed_control', return_value=(
+        {'intent': 'light', 'level': 100}, 5))
+    @patch('apps.ai_agent.graph.nodes.chat_reply', return_value=(
+        'Đã gửi lệnh đặt đèn thành 100%.', 5))
+    def test_llm_control_proposal_executes_tool(self, _chat, _proposal, mock_tool):
+        state = get_agent_graph().invoke({
+            'text': 'hen len mot tram phan tram', 'device_node_id': 5, 'hall_id': 1,
+        })
+        self.assertEqual(state['action'], 'light_control')
+        self.assertEqual(state['tool_result']['command_id'], 'cmd_1')
+        mock_tool.assert_called_once_with(5, 'light', 100)
+
+    @patch('apps.ai_agent.graph.nodes.classify_claimed_control', return_value=(None, 5))
+    @patch('apps.ai_agent.graph.nodes.chat_reply', return_value=(
+        'Đã gửi lệnh đặt đèn thành 100%.', 5))
+    def test_unverified_llm_control_proposal_does_not_execute(self, _chat, _proposal):
+        state = get_agent_graph().invoke({
+            'text': 'cau hoi khong ro', 'device_node_id': 5, 'hall_id': 1,
+        })
+        self.assertEqual(state['action'], 'control_not_executed')
+
+    @patch('apps.ai_agent.services.agent_service.cache')
+    @patch('apps.ai_agent.graph.builder.get_agent_graph')
+    def test_chat_cannot_claim_mqtt_command_was_sent(self, mock_graph, mock_cache):
+        mock_cache.get.return_value = []
+        mock_graph.return_value.invoke.return_value = {
+            'success': True, 'action': 'chat_reply',
+            'reply_text': 'Đã gửi lệnh đặt đèn tại phòng thành 100%.',
+            'data': {},
+        }
+        result = run_agent(text='hẹn lên một trăm phần trăm', device_node_id=5, hall_id=1)
+        self.assertEqual(result['action'], 'control_not_executed')
+        self.assertFalse(result['success'])
+        self.assertNotIn('Đã gửi lệnh', result['reply_text'])
+
+    @patch('apps.ai_agent.services.agent_service.cache')
+    @patch('apps.ai_agent.graph.builder.get_agent_graph')
+    def test_executed_tool_keeps_command_reply(self, mock_graph, mock_cache):
+        mock_cache.get.return_value = []
+        mock_graph.return_value.invoke.return_value = {
+            'success': True, 'action': 'light_control',
+            'reply_text': 'Đã gửi lệnh đặt đèn tại phòng thành 100%.',
+            'tool_result': {'ok': True, 'code': 'executed', 'command_id': 'cmd_1'},
+        }
+        result = run_agent(text='bật đèn', device_node_id=5, hall_id=1)
+        self.assertEqual(result['action'], 'light_control')
+        self.assertTrue(result['success'])
+
+    @patch('apps.ai_agent.graph.nodes.device_set_level', return_value={
+        'ok': True, 'code': 'dry_run', 'message': 'Chưa gửi lệnh thật.'})
+    def test_device_simulation_has_dry_run_action(self, mock_tool):
+        state = get_agent_graph().invoke({'text': 'Bat den', 'device_node_id': 5, 'hall_id': 7})
+        self.assertEqual(state['action'], 'light_dry_run')
+        mock_tool.assert_called_once()
+
     @patch('apps.ai_agent.graph.nodes.device_meeting_info', return_value={
         'ok': True, 'found': False, 'message': 'No meeting'})
     def test_device_uses_same_graph_with_scoped_meeting_tool(self, mock_tool):

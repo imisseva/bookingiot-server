@@ -2,6 +2,7 @@
 import logging
 import time
 from django.core.cache import cache
+from apps.ai_agent.graph.router import claims_control_completed
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +53,16 @@ def run_agent(
     from apps.ai_agent.graph.builder import get_agent_graph
     graph = get_agent_graph()
     final_state = graph.invoke(initial_state)
+
+    tool_result = final_state.get('tool_result') or {}
+    if tool_result.get('code') != 'executed' and claims_control_completed(
+        str(final_state.get('reply_text') or '')
+    ):
+        log.warning('Agent suppressed unverified control claim actor=%s hall_id=%s',
+                    device_node_id if device_node_id is not None else user_id, hall_id)
+        final_state = {**final_state, 'success': False, 'action': 'control_not_executed',
+                       'reply_text': 'Tôi không nghe rõ lệnh điều khiển. Cậu có thể nói lại tên thiết bị không?',
+                       'data': {}, 'error_code': 'control_not_executed'}
 
     reply_text = str(final_state.get('reply_text') or '')
     if final_state.get('success') and reply_text:

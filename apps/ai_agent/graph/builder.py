@@ -60,7 +60,8 @@ def build_agent_graph():
     graph.add_edge('booking_tool', 'synthesize')
     graph.add_edge('meeting_tool', 'synthesize')
     graph.add_edge('synthesize', END)
-    graph.add_edge('chat', END)
+    graph.add_conditional_edges('chat', lambda state: 'iot_tool' if state.get('recheck_control') else END,
+                                {'iot_tool': 'iot_tool', END: END})
 
     return graph.compile()
 

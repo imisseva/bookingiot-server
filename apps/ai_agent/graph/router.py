@@ -29,6 +29,14 @@ _ALLOWED_INTENTS = {
 }
 
 
+def claims_control_completed(reply: str) -> bool:
+    folded = _fold(reply)
+    return bool(
+        re.search(r'\b(?:da|vua)\s+(?:gui\s+lenh|bat|tat|dieu\s+chinh|chinh|dat)\b', folded)
+        or re.search(r'\b(?:den|quat|anh\s+sang)\b.{0,30}\bda\s+(?:bat|tat|duoc\s+bat|duoc\s+tat)\b', folded)
+    )
+
+
 def _fold(s: str) -> str:
     normalized = unicodedata.normalize('NFD', (s or '').lower())
     return ''.join(c for c in normalized if unicodedata.category(c) != 'Mn').replace('đ', 'd')
@@ -91,7 +99,7 @@ def heuristic_route(text: str) -> dict:
 
 
 def classify(text: str) -> tuple[dict, int]:
-    """Route clear controls locally; use Qwen3-8B for implicit requests."""
+    """Route explicit controls locally; ask the LLM to interpret indirect requests."""
     fallback = heuristic_route(text)
     folded_text = _fold(text)
     if _is_negative_control(folded_text):
@@ -105,7 +113,13 @@ def classify(text: str) -> tuple[dict, int]:
         raw, latency_ms = complete_chat(
             [
                 {'role': 'system', 'content': INTENT_CLASSIFIER_PROMPT},
-                {'role': 'user', 'content': text},
+                {'role': 'user', 'content': json.dumps({
+                    'transcript': text,
+                    'rule_suggestion': {
+                        'intent': fallback['intent'],
+                        'level': fallback['level'],
+                    },
+                }, ensure_ascii=False)},
             ],
             max_tokens=140,
             temperature=0.0,
@@ -128,22 +142,16 @@ def classify(text: str) -> tuple[dict, int]:
         else:
             hall_name = hall_name.strip()[:80]
 
-        # Explicit commands use deterministic bounds. Implicit requests require
-        # a quoted phrase from the actual transcript and a concrete level.
+        # The LLM makes the control decision; local code validates the schema,
+        # bounds, and any quoted evidence before the tool runs.
         if intent in {'light', 'fan'}:
             level = parsed.get('level')
-            if fallback['intent'] == intent:
-                if fallback['level'] is not None:
-                    level = fallback['level']
-            else:
-                evidence = parsed.get('control_evidence')
-                if not isinstance(evidence, str):
-                    return fallback, latency_ms
-                folded_evidence = _fold(evidence.strip())
-                if len(folded_evidence) < 6 or folded_evidence not in folded_text:
-                    return fallback, latency_ms
             if type(level) is not int or not (0 <= level <= 100):
                 return fallback, latency_ms
+            evidence = parsed.get('control_evidence')
+            if evidence is not None:
+                if not isinstance(evidence, str) or _fold(evidence.strip()) not in folded_text:
+                    return fallback, latency_ms
             return {'intent': intent, 'level': level, 'hall_name': hall_name}, latency_ms
 
         if intent == 'door_unlock' and fallback['intent'] != 'door_unlock':
@@ -174,3 +182,45 @@ def chat_reply(text: str, history: list[dict[str, str]] | None = None) -> tuple[
 
     content, latency_ms = complete_chat(messages, max_tokens=150, temperature=0.5)
     return (content[:1000] if content else fallback), latency_ms
+
+
+def classify_claimed_control(text: str, reply: str) -> tuple[dict | None, int]:
+    """Convert an unexecuted LLM claim into a structured proposal for the IoT tool."""
+    if not claims_control_completed(reply) or not llm_configured():
+        return None, 0
+    if _is_negative_control(_fold(text)):
+        return None, 0
+    raw, latency_ms = complete_chat(
+        [
+            {'role': 'system', 'content': (
+                'You route Vietnamese room voice requests. The assistant reply below is an '
+                'UNEXECUTED proposal, not proof that a command was sent. Return only JSON '
+                '{"intent":"light|fan|null","level":0,"control_evidence":"..."}. '
+                'Choose light or fan only if the reply clearly names that device and the '
+                'transcript contains a request or target level. Use an integer level 0..100. '
+                'control_evidence must quote an exact phrase from the transcript. '
+                'If uncertain, return intent null. Never choose door unlock.'
+            )},
+            {'role': 'user', 'content': f'Transcript: {text}\nUnexecuted reply: {reply}'},
+        ],
+        max_tokens=100,
+        temperature=0.0,
+    )
+    try:
+        parsed = json.loads(raw or '')
+    except (ValueError, TypeError):
+        return None, latency_ms
+    if not isinstance(parsed, dict) or parsed.get('intent') not in {'light', 'fan'}:
+        return None, latency_ms
+    level = parsed.get('level')
+    evidence = parsed.get('control_evidence')
+    if type(level) is not int or not 0 <= level <= 100 or not isinstance(evidence, str):
+        return None, latency_ms
+    folded_evidence = _fold(evidence.strip())
+    if len(folded_evidence) < 6 or folded_evidence not in _fold(text):
+        return None, latency_ms
+    if parsed['intent'] == 'light' and not re.search(r'\b(?:den|anh\s+sang)\b', _fold(reply)):
+        return None, latency_ms
+    if parsed['intent'] == 'fan' and not re.search(r'\bquat\b', _fold(reply)):
+        return None, latency_ms
+    return {'intent': parsed['intent'], 'level': level}, latency_ms
