@@ -26,7 +26,7 @@ from apps.ai_agent.tools import (
     issue_level_command,
     list_halls,
 )
-from .router import chat_reply, classify
+from .router import chat_reply, classify, classify_claimed_control, claims_control_completed
 from .state import AgentState
 
 log = logging.getLogger(__name__)
@@ -71,7 +71,10 @@ def iot_tool_node(state: AgentState) -> AgentState:
             result, action = device_iot_status(node_id), 'iot_status'
         elif intent in {'light', 'fan'}:
             result = device_set_level(node_id, intent, state.get('level'))
-            action = f'{intent}_control' if result.get('ok') else f'{intent}_rejected'
+            if result.get('code') == 'dry_run':
+                action = f'{intent}_dry_run'
+            else:
+                action = f'{intent}_control' if result.get('ok') else f'{intent}_rejected'
         else:
             result = {'ok': False, 'code': 'permission_denied',
                       'message': 'Tôi không thể mở cửa bằng lệnh giọng nói.'}
@@ -217,6 +220,26 @@ def chat_node(state: AgentState) -> AgentState:
     history = state.get('messages') or []
     try:
         reply, llm_ms = chat_reply(text, history=history)
+        if claims_control_completed(reply):
+            try:
+                proposal, recheck_ms = classify_claimed_control(text, reply)
+            except (LLMTimeoutError, LLMUpstreamError, LLMConfigurationError):
+                proposal, recheck_ms = None, 0
+            if proposal is not None:
+                return {
+                    'intent': proposal['intent'],
+                    'level': proposal['level'],
+                    'recheck_control': True,
+                    'reply_text': '',
+                    'llm_latency_ms': state.get('llm_latency_ms', 0) + llm_ms + recheck_ms,
+                }
+            return {
+                'success': False,
+                'action': 'control_not_executed',
+                'reply_text': 'Tôi không nghe rõ lệnh điều khiển. Cậu có thể nói lại tên thiết bị không?',
+                'data': {},
+                'llm_latency_ms': state.get('llm_latency_ms', 0) + llm_ms + recheck_ms,
+            }
         return {
             'success': True,
             'action': 'chat_reply',
