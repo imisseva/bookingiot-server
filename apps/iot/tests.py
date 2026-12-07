@@ -11,7 +11,7 @@ from apps.accounts.face_service import generate_deterministic_vector
 from apps.halls.models import Hall
 from apps.bookings.models import Booking, MeetingParticipant, AttendanceLog
 from apps.iot.models import AccessEvent, IoTDevice, OccupancyEvent, IoTAlert, SensorReading, DeviceCommand, RaspberryNode
-from apps.iot.automation import ensure_hall_iot_setup
+from apps.iot.automation import ensure_hall_iot_setup, evaluate_hall_automation, send_device_command
 from apps.iot.mqtt_client import process_mqtt_message, _SENSOR_DB_LAST_SAVED
 
 
@@ -103,6 +103,35 @@ class SmartMeetingRoomProtocolV2Tests(TestCase):
         self.assertEqual(res_ov.status_code, 200)
         self.assertEqual(IoTDevice.objects.filter(hall=self.normal_hall).count(), 0)
 
+    @patch('apps.iot.automation.push_websocket_group')
+    @patch('apps.iot.automation.publish_mqtt')
+    def test_voice_light_is_not_immediately_turned_off_by_sensor_automation(self, mock_mqtt, _ws):
+        light = IoTDevice.objects.get(hall=self.hall, code='light')
+        send_device_command(light, 'set_level', {'value': 100}, source='LLM')
+        light.refresh_from_db()
+        self.assertEqual(light.desired_state['source'], 'LLM')
+
+        evaluate_hall_automation(self.hall, current_temp=29.3)
+        light.refresh_from_db()
+        self.assertEqual(light.state['level'], 100)
+        self.assertEqual(mock_mqtt.call_count, 1)
+
+        self.hall.refresh_from_db()
+        self.assertIsNotNone(self.hall.empty_since)
+        self.hall.empty_since = timezone.now() - timedelta(minutes=4)
+        self.hall.save(update_fields=['empty_since'])
+        evaluate_hall_automation(self.hall, current_temp=29.3)
+        light.refresh_from_db()
+        self.assertEqual(light.state['level'], 100)
+        self.assertEqual(mock_mqtt.call_count, 1)
+
+        self.hall.empty_since = timezone.now() - timedelta(minutes=6)
+        self.hall.save(update_fields=['empty_since'])
+        evaluate_hall_automation(self.hall, current_temp=29.3)
+        light.refresh_from_db()
+        self.assertEqual(light.state['level'], 0)
+        self.assertEqual(mock_mqtt.call_count, 2)
+
     def test_v2_recognition_does_not_increment_occupancy_until_ir_mqtt(self):
         with patch('apps.iot.views.extract_single_embedding', return_value=self.member_vec), \
              patch('apps.iot.views.upload_stranger_snapshot', return_value=None):
@@ -191,8 +220,10 @@ class SmartMeetingRoomProtocolV2Tests(TestCase):
         self.assertEqual(r_out['occupancy'], 0)
         light.refresh_from_db()
         fan.refresh_from_db()
-        self.assertEqual(light.state.get('level'), 0)
-        self.assertEqual(fan.state.get('level'), 0)
+        self.assertGreater(light.state.get('level'), 0)
+        self.assertGreater(fan.state.get('level'), 0)
+        self.hall.refresh_from_db()
+        self.assertIsNotNone(self.hall.empty_since)
 
     def test_ajax_light_fan_control_and_realtime_mqtt_sync(self):
         self.client.login(username='host_iot', password='password123')

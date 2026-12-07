@@ -73,6 +73,8 @@ result = response.json()
 
 Endpoint chat chỉ trả text, không trả MP3. Không gửi `hall_id`, `room_id`, `confirm_action`: server trả `400 device_context_is_token_bound`. Lệnh đèn/quạt chỉ tác động đến phòng gắn với token. `data.code="executed"` nghĩa là đã **gửi** lệnh MQTT; chỉ coi là phần cứng đã áp dụng khi nhận `command/result` với `status="applied"`. Mở cửa bằng giọng nói hiện bị chặn.
 
+Lệnh đèn/quạt từ giọng nói được giữ ưu tiên trước automation trong `IOT_VOICE_OVERRIDE_MINUTES` phút (mặc định 10) khi phòng có người. Khi `occupancy=0`, server bắt đầu đếm thời gian phòng trống và chỉ tắt đèn/quạt sau `IOT_EMPTY_ROOM_TIMEOUT_MINUTES` phút (mặc định 5), kể cả khi người cuối cùng vừa rời phòng. Việc tắt được kiểm tra ở lần xử lý telemetry hoặc sự kiện IoT tiếp theo sau khi hết hạn; Pi cần tiếp tục gửi cảm biến định kỳ.
+
 ## 2. IoT HTTP: Pi gửi server
 
 | Method, path | Content-Type | Đầu vào | Đầu ra chính |
