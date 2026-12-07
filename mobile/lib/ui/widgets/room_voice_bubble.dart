@@ -210,7 +210,7 @@ class _RoomVoiceBubbleState extends State<RoomVoiceBubble> {
       }
 
       _showVoiceBanner(
-        'Bạn: ${response.transcript ?? ''}\nAlex: ${response.replyText ?? ''}',
+        'Bạn: ${response.transcript ?? ''}\nAlexa: ${response.replyText ?? ''}',
       );
 
       final audioBytes = response.audioBytes;

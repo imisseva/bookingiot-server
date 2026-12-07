@@ -9,23 +9,30 @@ _SESSION_TTL_SECONDS = 1800  # 30 minutes
 _MAX_HISTORY_MESSAGES = 10
 
 
-def _session_cache_key(user_id: int, session_id: str) -> str:
+def _session_cache_key(user_id: int | None, session_id: str, hall_id: int | None = None,
+                       device_node_id: int | None = None) -> str:
     clean_sid = (session_id or 'default').strip()[:100] or 'default'
-    return f'ai_agent:history:{int(user_id)}:{clean_sid}'
+    actor = f'node:{device_node_id}' if device_node_id is not None else f'user:{user_id}'
+    return f'ai_agent:history:{actor}:{hall_id}:{clean_sid}'
 
 
 def run_agent(
     *,
     text: str,
-    user_id: int,
+    user_id: int | None = None,
     hall_id: int | None = None,
+    device_node_id: int | None = None,
     session_id: str = '',
     confirm_action: bool = False,
 ) -> dict:
-    """Invoke the compiled LangGraph agent with isolated per-user session history."""
+    """Invoke the same graph for a user or a room node with isolated history."""
+    if (user_id is None) == (device_node_id is None):
+        raise ValueError('Exactly one actor identity is required')
+    if hall_id is None:
+        raise ValueError('A verified hall is required')
     t0 = time.monotonic()
     clean_sid = (session_id or 'default').strip()[:100] or 'default'
-    cache_key = _session_cache_key(user_id, clean_sid)
+    cache_key = _session_cache_key(user_id, clean_sid, hall_id, device_node_id)
     history = cache.get(cache_key) or []
     if not isinstance(history, list):
         history = []
@@ -33,6 +40,7 @@ def run_agent(
     initial_state = {
         'text': text,
         'user_id': user_id,
+        'device_node_id': device_node_id,
         'hall_id': hall_id,
         'session_id': clean_sid,
         'confirm_action': confirm_action,

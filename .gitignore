@@ -67,3 +67,5 @@ Thumbs.db
 .pytest_cache/
 .coverage
 htmlcov/
+.agents/
+AGENTS.md

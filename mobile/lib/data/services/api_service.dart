@@ -1,11 +1,22 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_constants.dart';
 import 'http_client.dart';
 import 'websocket_client.dart';
+
+class AgentVoiceException implements Exception {
+  final String code;
+  final String? replyText;
+
+  const AgentVoiceException(this.code, {this.replyText});
+
+  @override
+  String toString() => code;
+}
 
 class ApiService {
   String _baseUrl = AppConstants.defaultBaseUrl;
@@ -802,6 +813,53 @@ class ApiService {
     }
   }
 
+  Future<void> _ensureAgentCsrf() async {
+    if (_csrfToken != null && _csrfToken!.isNotEmpty) return;
+    final res = await _client.get(
+      Uri.parse('$_baseUrl${AppConstants.agentHealthEndpoint}'),
+      headers: _buildHeaders(),
+    ).timeout(const Duration(seconds: 6));
+    await _extractCookies(res);
+  }
+
+  Future<String> transcribeAgentAudio(String audioPath, {required int hallId}) async {
+    await _ensureAgentCsrf();
+    final request = http.MultipartRequest('POST', Uri.parse('$_baseUrl/api/agent/stt/'));
+    request.headers.addAll(_buildHeaders());
+    request.headers['Accept'] = 'application/json';
+    if (!kIsWeb) request.headers['Referer'] = '$_baseUrl/';
+    request.fields['hall_id'] = '$hallId';
+    request.files.add(await http.MultipartFile.fromPath('file', audioPath));
+    final streamed = await _client.send(request).timeout(const Duration(minutes: 3));
+    final response = await http.Response.fromStream(streamed);
+    final decoded = json.decode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map<String, dynamic>) throw Exception('STT trả về dữ liệu không hợp lệ.');
+    if (response.statusCode != 200) {
+      throw AgentVoiceException(
+        decoded['error']?.toString() ?? 'stt_unavailable',
+        replyText: decoded['reply_text'] as String?,
+      );
+    }
+    return (decoded['text'] as String? ?? '').trim();
+  }
+
+  Future<Uint8List> synthesizeAgentSpeech(String text) async {
+    await _ensureAgentCsrf();
+    final headers = _buildHeaders();
+    headers['Content-Type'] = 'application/json';
+    headers['Accept'] = 'audio/mpeg';
+    if (!kIsWeb) headers['Referer'] = '$_baseUrl/';
+    final response = await _client.post(
+      Uri.parse('$_baseUrl/api/agent/tts/'),
+      headers: headers,
+      body: json.encode({'text': text}),
+    ).timeout(const Duration(seconds: 90));
+    if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+      throw Exception('TTS server error: ${response.statusCode}');
+    }
+    return response.bodyBytes;
+  }
+
   /// Sends transcribed voice/text command to Django LangGraph AI Agent (/api/agent/chat/)
   Future<Map<String, dynamic>> sendAgentChat({
     required String text,
@@ -839,7 +897,7 @@ class ApiService {
           .timeout(const Duration(seconds: 120));
       await _extractCookies(res);
 
-      if (res.statusCode == 401 || res.statusCode == 403) {
+      if (res.statusCode == 401) {
         return {
           'success': false,
           'error': 'auth_required',

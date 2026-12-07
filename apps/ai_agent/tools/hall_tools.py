@@ -26,13 +26,15 @@ def resolve_hall(hall_id: int | None = None, hall_name: str | None = None) -> Ha
     return None
 
 
-def list_halls(user_id: int) -> dict:
+def list_halls(user_id: int, hall_id: int | None = None) -> dict:
     """Return all meeting halls and whether the user can currently control IoT in each."""
     user = Account.objects.filter(pk=user_id, is_active=True).first()
     if not user:
         return {'ok': False, 'error': 'user_not_found', 'halls': []}
 
     halls = Hall.objects.select_related('node').all().order_by('name')
+    if hall_id is not None:
+        halls = halls.filter(pk=hall_id)
     items = []
     for hall in halls:
         ctx = _get_user_hall_control_context(user, hall)

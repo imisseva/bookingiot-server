@@ -32,7 +32,7 @@ def get_llm_config() -> LLMConfig | None:
     """Read Modal Qwen3-8B settings from Django environment (.env)."""
     model = os.getenv('AI_AGENT_LLM_MODEL', '').strip()
     base_url = os.getenv('AI_AGENT_LLM_BASE_URL', '').strip().rstrip('/')
-    key = (os.getenv('ALEX_API_KEY') or os.getenv('AI_AGENT_LLM_API_KEY') or '').strip()
+    key = (os.getenv('ALEXA_API_KEY') or os.getenv('AI_AGENT_LLM_API_KEY') or '').strip()
     if not (model and base_url and key):
         return None
     try:

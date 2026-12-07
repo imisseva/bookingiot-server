@@ -4,7 +4,8 @@ from typing import Any, TypedDict
 
 class AgentState(TypedDict, total=False):
     text: str
-    user_id: int
+    user_id: int | None
+    device_node_id: int | None
     hall_id: int | None
     hall_name: str | None
     session_id: str

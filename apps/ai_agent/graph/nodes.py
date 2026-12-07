@@ -4,6 +4,10 @@ import logging
 import time
 
 from apps.ai_agent.prompts import TOOL_SYNTHESIS_PROMPT
+from apps.ai_agent.tools.device_tools import (
+    device_hall_info, device_iot_status, device_meeting_info, device_schedule,
+    device_set_level,
+)
 from apps.ai_agent.services.llm_service import (
     LLMConfigurationError,
     LLMTimeoutError,
@@ -52,7 +56,7 @@ def route_node(state: AgentState) -> AgentState:
     return {
         'intent': routed.get('intent', 'chat'),
         'level': routed.get('level'),
-        'hall_name': routed.get('hall_name'),
+        'hall_name': None if state.get('hall_id') else routed.get('hall_name'),
         'llm_latency_ms': state.get('llm_latency_ms', 0) + llm_ms,
     }
 
@@ -61,6 +65,19 @@ def iot_tool_node(state: AgentState) -> AgentState:
     """Execute IoT status or device control tools with strict permission & dry-run guards."""
     t0 = time.monotonic()
     intent = state.get('intent')
+    node_id = state.get('device_node_id')
+    if node_id is not None:
+        if intent == 'iot_status':
+            result, action = device_iot_status(node_id), 'iot_status'
+        elif intent in {'light', 'fan'}:
+            result = device_set_level(node_id, intent, state.get('level'))
+            action = f'{intent}_control' if result.get('ok') else f'{intent}_rejected'
+        else:
+            result = {'ok': False, 'code': 'permission_denied',
+                      'message': 'Tôi không thể mở cửa bằng lệnh giọng nói.'}
+            action = 'permission_denied'
+        return {'tool_name': f'iot_{intent}', 'tool_result': result, 'action': action,
+                'tool_latency_ms': state.get('tool_latency_ms', 0) + int((time.monotonic() - t0) * 1000)}
     user_id = state['user_id']
     hall_id = state.get('hall_id')
     hall_name = state.get('hall_name')
@@ -111,6 +128,14 @@ def hall_tool_node(state: AgentState) -> AgentState:
     """Execute hall list or hall detail tools."""
     t0 = time.monotonic()
     intent = state.get('intent')
+    node_id = state.get('device_node_id')
+    if node_id is not None:
+        result = device_hall_info(node_id)
+        if intent == 'list_halls':
+            result = {'ok': True, 'count': 1, 'halls': [result['hall']]}
+        action = intent
+        return {'tool_name': action, 'tool_result': result, 'action': action,
+                'tool_latency_ms': state.get('tool_latency_ms', 0) + int((time.monotonic() - t0) * 1000)}
     user_id = state['user_id']
     if intent == 'hall_info':
         result = get_hall_detail(
@@ -120,7 +145,7 @@ def hall_tool_node(state: AgentState) -> AgentState:
         )
         action = 'hall_info'
     else:
-        result = list_halls(user_id=user_id)
+        result = list_halls(user_id=user_id, hall_id=state.get('hall_id'))
         action = 'list_halls'
     tool_ms = int((time.monotonic() - t0) * 1000)
     return {
@@ -135,6 +160,15 @@ def booking_tool_node(state: AgentState) -> AgentState:
     """Execute booking schedule or user booking lookup tools."""
     t0 = time.monotonic()
     intent = state.get('intent')
+    node_id = state.get('device_node_id')
+    if node_id is not None:
+        if intent == 'hall_schedule':
+            result, action = device_schedule(node_id), 'hall_schedule'
+        else:
+            result, action = ({'ok': False, 'code': 'user_required',
+                               'message': 'Tôi không biết bạn là ai để xem lịch họp cá nhân.'}, 'my_bookings')
+        return {'tool_name': action, 'tool_result': result, 'action': action,
+                'tool_latency_ms': state.get('tool_latency_ms', 0) + int((time.monotonic() - t0) * 1000)}
     user_id = state['user_id']
     if intent == 'hall_schedule':
         result = check_hall_availability(
@@ -144,7 +178,7 @@ def booking_tool_node(state: AgentState) -> AgentState:
         )
         action = 'hall_schedule'
     else:
-        result = get_my_bookings(user_id=user_id)
+        result = get_my_bookings(user_id=user_id, hall_id=state.get('hall_id'))
         action = 'my_bookings'
     tool_ms = int((time.monotonic() - t0) * 1000)
     return {
@@ -158,6 +192,11 @@ def booking_tool_node(state: AgentState) -> AgentState:
 def meeting_tool_node(state: AgentState) -> AgentState:
     """Execute active meeting and attendance inspection tools."""
     t0 = time.monotonic()
+    node_id = state.get('device_node_id')
+    if node_id is not None:
+        result = device_meeting_info(node_id)
+        return {'tool_name': 'meeting_info', 'tool_result': result, 'action': 'meeting_info',
+                'tool_latency_ms': state.get('tool_latency_ms', 0) + int((time.monotonic() - t0) * 1000)}
     user_id = state['user_id']
     hall_id = state.get('hall_id')
     result = get_meeting_participants_and_attendance(user_id=user_id, hall_id=hall_id)

@@ -1,7 +1,6 @@
 class AppConstants {
-  // Default Backend URL: Django runs on port 8000
-  // When running on Android Emulator use 10.0.2.2, on Windows/Web use 127.0.0.1, or device local IP
-  static const String defaultBaseUrl = 'http://172.20.10.3:8000';
+  // Default production backend URL.
+  static const String defaultBaseUrl = 'https://bookingiot-server-production.up.railway.app';
 
   // API endpoints
   static const String mobileDataEndpoint = '/api/mobile/data/';

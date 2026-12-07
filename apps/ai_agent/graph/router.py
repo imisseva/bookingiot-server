@@ -4,7 +4,7 @@ import logging
 import re
 import unicodedata
 
-from apps.ai_agent.prompts import INTENT_CLASSIFIER_PROMPT, SYSTEM_PROMPT_ALEX
+from apps.ai_agent.prompts import INTENT_CLASSIFIER_PROMPT, SYSTEM_PROMPT_ALEXA
 from apps.ai_agent.services.llm_service import (
     LLMConfigurationError,
     LLMTimeoutError,
@@ -48,7 +48,9 @@ def _extract_level(folded_text: str) -> int | None:
 def heuristic_route(text: str) -> dict:
     """Deterministic Vietnamese intent fallback and safety boundary."""
     t = _fold(text)
-    if re.search(r'\b(?:dung|khong|chua|cam)\b', t):
+    if re.search(r'\b(?:dung|chua|cam)\b', t) or re.search(
+        r'\bkhong\s+(?:bat|tat|mo|dong|chinh|giam|tang|dat|set)\b', t
+    ):
         return {'intent': 'chat', 'level': None, 'hall_name': None}
 
     if any(w in t for w in ('trang thai thiet bi', 'nhiet do', 'do am', 'cam bien', 'bao nhieu do', 'den dang', 'quat dang')):
@@ -142,7 +144,7 @@ def chat_reply(text: str, history: list[dict[str, str]] | None = None) -> tuple[
     if not llm_configured():
         return fallback, 0
 
-    messages: list[dict[str, str]] = [{'role': 'system', 'content': SYSTEM_PROMPT_ALEX}]
+    messages: list[dict[str, str]] = [{'role': 'system', 'content': SYSTEM_PROMPT_ALEXA}]
     if history:
         for msg in history[-6:]:
             role = msg.get('role')

@@ -92,7 +92,7 @@ class FakeVoiceAIService implements VoiceAIService {
     onStateChanged?.call(VoiceInteractionState.thinking);
     onStateChanged?.call(VoiceInteractionState.synthesizing);
     return const VoiceAIResponse(
-      transcript: 'Chào Alex, hôm nay khỏe không?',
+      transcript: 'Chào Alexa, hôm nay khỏe không?',
       replyText: 'Chào bạn, tôi khỏe! Tôi có thể giúp gì cho phòng họp hôm nay?',
       action: 'chat_reply',
     );
@@ -130,7 +130,7 @@ void main() {
 
   group('Voice AI Module Tests', () {
     testWidgets(
-        'VoiceInteractionSheet shows animated dots while processing and displays transcript + Alex reply',
+        'VoiceInteractionSheet shows animated dots while processing and displays transcript + Alexa reply',
         (WidgetTester tester) async {
       final mockAudio = MockAudioRecordingService();
       final mockAi = FakeVoiceAIService()..completer = Completer<VoiceAIResponse?>();
@@ -146,7 +146,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Trợ lý giọng nói Alex'), findsOneWidget);
+      expect(find.text('Trợ lý giọng nói Alexa'), findsOneWidget);
       expect(find.text('Sẵn sàng lắng nghe'), findsOneWidget);
       expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
 
@@ -166,14 +166,14 @@ void main() {
 
       // Complete AI response
       mockAi.completer!.complete(const VoiceAIResponse(
-        transcript: 'Chào Alex, hôm nay khỏe không?',
+        transcript: 'Chào Alexa, hôm nay khỏe không?',
         replyText: 'Chào bạn, tôi khỏe!',
         action: 'chat_reply',
       ));
       await tester.pumpAndSettle();
 
-      expect(find.text('Bạn: Chào Alex, hôm nay khỏe không?'), findsOneWidget);
-      expect(find.text('Alex: Chào bạn, tôi khỏe!'), findsOneWidget);
+      expect(find.text('Bạn: Chào Alexa, hôm nay khỏe không?'), findsOneWidget);
+      expect(find.text('Alexa: Chào bạn, tôi khỏe!'), findsOneWidget);
       expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
     });
   });

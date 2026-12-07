@@ -2,8 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import '../../data/services/api_service.dart';
-import 'speech_to_text_service.dart';
-import 'text_to_speech_service.dart';
 
 enum VoiceInteractionState {
   idle,
@@ -59,19 +57,13 @@ abstract class VoiceAIService {
   });
 }
 
-/// Orchestrator: PhoWhisper STT -> Django LangGraph Agent -> Edge-TTS MP3
+/// Orchestrator: server STT -> Django LangGraph Agent -> server TTS.
 class DefaultVoiceAIService implements VoiceAIService {
   final ApiService _apiService;
-  final SpeechToTextService _stt;
-  final TextToSpeechService _tts;
 
   DefaultVoiceAIService({
     ApiService? apiService,
-    SpeechToTextService? stt,
-    TextToSpeechService? tts,
-  })  : _apiService = apiService ?? ApiService(),
-        _stt = stt ?? SpeechToTextService(),
-        _tts = tts ?? TextToSpeechService();
+  }) : _apiService = apiService ?? ApiService();
 
   @override
   Future<VoiceAIResponse?> processVoiceAudio(
@@ -92,11 +84,13 @@ class DefaultVoiceAIService implements VoiceAIService {
         throw Exception('Không tìm thấy file audio: $audioPath');
       }
 
-      // 1. STT (Hugging Face PhoWhisper)
+      if (hallId == null) throw Exception('Chưa chọn phòng họp.');
+
+      // 1. STT via Django server.
       onStateChanged?.call(VoiceInteractionState.transcribing);
       final sttWatch = Stopwatch()..start();
-      debugPrint('[VOICE AI] Đang gọi Hugging Face STT...');
-      final transcript = await _stt.transcribe(audioPath);
+      debugPrint('[VOICE AI] Đang gọi server STT...');
+      final transcript = await _apiService.transcribeAgentAudio(audioPath, hallId: hallId);
       sttWatch.stop();
       debugPrint('[VOICE AI] STT thành công (${sttWatch.elapsedMilliseconds} ms): $transcript');
 
@@ -122,6 +116,15 @@ class DefaultVoiceAIService implements VoiceAIService {
       debugPrint('[VOICE AI] Tổng thời gian xử lý: ${totalWatch.elapsedMilliseconds} ms');
       debugPrint('======================================');
       return response;
+    } on AgentVoiceException catch (e) {
+      if (e.replyText != null && e.replyText!.isNotEmpty) {
+        Uint8List? audioBytes;
+        try {
+          audioBytes = await _apiService.synthesizeAgentSpeech(e.replyText!);
+        } catch (_) {}
+        return VoiceAIResponse(replyText: e.replyText, action: e.code, audioBytes: audioBytes);
+      }
+      rethrow;
     } catch (e, stackTrace) {
       totalWatch.stop();
       debugPrint('[VOICE AI] ERROR: $e');
@@ -177,19 +180,18 @@ class DefaultVoiceAIService implements VoiceAIService {
         : <String, dynamic>{};
     final requiresConfirmation = data['requires_confirmation'] == true;
 
-    // 3. TTS (Hugging Face edge-tts)
+    // 3. TTS via Django server.
     Uint8List? audioBytes;
     onStateChanged?.call(VoiceInteractionState.synthesizing);
     final ttsWatch = Stopwatch()..start();
     try {
-      debugPrint('[VOICE AI] Đang gọi Hugging Face TTS...');
-      audioBytes = await _tts.synthesize(replyText);
+      debugPrint('[VOICE AI] Đang gọi server TTS...');
+      audioBytes = await _apiService.synthesizeAgentSpeech(replyText);
       ttsWatch.stop();
       debugPrint('[VOICE AI] TTS thành công (${ttsWatch.elapsedMilliseconds} ms, ${audioBytes.length} bytes)');
     } catch (e) {
       ttsWatch.stop();
       debugPrint('[VOICE AI] TTS lỗi (vẫn trả text): $e');
-      rethrow;
     }
 
     return VoiceAIResponse(

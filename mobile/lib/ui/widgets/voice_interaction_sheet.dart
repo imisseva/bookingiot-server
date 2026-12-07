@@ -368,7 +368,7 @@ class _VoiceInteractionSheetState extends State<VoiceInteractionSheet>
                   ),
                   const SizedBox(width: 10),
                   const Text(
-                    'Trợ lý giọng nói Alex',
+                    'Trợ lý giọng nói Alexa',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -409,7 +409,7 @@ class _VoiceInteractionSheetState extends State<VoiceInteractionSheet>
             ),
             SizedBox(height: 6),
             Text(
-              'Chạm micro để nói chuyện với Alex (tối đa 30 giây)',
+              'Chạm micro để nói chuyện với Alexa (tối đa 30 giây)',
               style: TextStyle(fontSize: 13, color: AppColors.textMuted),
             ),
           ],
@@ -472,7 +472,7 @@ class _VoiceInteractionSheetState extends State<VoiceInteractionSheet>
             ),
             SizedBox(height: 4),
             Text(
-              'PhoWhisper STT đang chuyển âm thanh thành văn bản',
+              'Server đang chuyển âm thanh thành văn bản',
               style: TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
           ],
@@ -482,7 +482,7 @@ class _VoiceInteractionSheetState extends State<VoiceInteractionSheet>
         return const Column(
           children: [
             Text(
-              'Alex đang suy nghĩ...',
+              'Alexa đang suy nghĩ...',
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
@@ -530,7 +530,7 @@ class _VoiceInteractionSheetState extends State<VoiceInteractionSheet>
               Icon(Icons.volume_up_rounded, size: 18, color: AppColors.accent),
               SizedBox(width: 8),
               Text(
-                'Alex đang nói... (chạm để dừng)',
+                'Alexa đang nói... (chạm để dừng)',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -697,7 +697,7 @@ class _VoiceInteractionSheetState extends State<VoiceInteractionSheet>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Alex: ${res.replyText}',
+                    'Alexa: ${res.replyText}',
                     style: const TextStyle(
                       fontSize: 13,
                       color: AppColors.textMain,

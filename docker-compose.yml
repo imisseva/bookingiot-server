@@ -25,6 +25,7 @@ services:
     environment:
       DISABLE_CSRF_FOR_DEV: "1"
       CONTAINER_ROLE: web
+      AI_AGENT_IOT_ENABLED: "true"
       SPLIT_SERVICES: "True"
       API_WS_PORT: "8001"
       MQTT_AUTO_START_IN_WEB: "False"
@@ -58,6 +59,7 @@ services:
       - .env
     environment:
       CONTAINER_ROLE: api_ws
+      AI_AGENT_IOT_ENABLED: "true"
       SPLIT_SERVICES: "True"
       API_WS_PORT: "8001"
       MQTT_AUTO_START_IN_WEB: "False"

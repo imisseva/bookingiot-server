@@ -10,7 +10,8 @@ from apps.halls.models import Hall
 from .hall_tools import resolve_hall
 
 
-def get_my_bookings(user_id: int, upcoming_only: bool = True, limit: int = 5) -> dict:
+def get_my_bookings(user_id: int, upcoming_only: bool = True, limit: int = 5,
+                    hall_id: int | None = None) -> dict:
     """Return bookings hosted by or participated in by the authenticated user."""
     user = Account.objects.filter(pk=user_id, is_active=True).first()
     if not user:
@@ -20,6 +21,8 @@ def get_my_bookings(user_id: int, upcoming_only: bool = True, limit: int = 5) ->
     qs = Booking.objects.filter(
         Q(user=user) | Q(participants__user=user, participants__invite_status='ACCEPTED')
     ).select_related('hall', 'user').distinct()
+    if hall_id is not None:
+        qs = qs.filter(hall_id=hall_id)
 
     if upcoming_only:
         qs = qs.filter(end_at__gte=now).exclude(status__in=['Từ Chối', 'Đã Hủy']).order_by('start_at')

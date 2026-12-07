@@ -11,8 +11,8 @@ log = logging.getLogger(__name__)
 
 
 def is_iot_execution_enabled() -> bool:
-    """Return True only when AI_AGENT_IOT_ENABLED is explicitly enabled."""
-    return os.getenv('AI_AGENT_IOT_ENABLED', 'false').strip().lower() in ('1', 'true', 'yes', 'on')
+    """Enable real IoT commands by default; allow explicit opt-out for simulation."""
+    return os.getenv('AI_AGENT_IOT_ENABLED', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
 
 
 def _device_level(device: IoTDevice | None) -> int | None:
