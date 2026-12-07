@@ -45,12 +45,17 @@ def _extract_level(folded_text: str) -> int | None:
     return None
 
 
+def _is_negative_control(folded_text: str) -> bool:
+    return bool(
+        re.search(r'\b(?:dung|chua|cam)\b', folded_text)
+        or re.search(r'\bkhong\s+(?:bat|tat|mo|dong|chinh|giam|tang|dat|set|toi|nong|thieu\s+sang)\b', folded_text)
+    )
+
+
 def heuristic_route(text: str) -> dict:
     """Deterministic Vietnamese intent fallback and safety boundary."""
     t = _fold(text)
-    if re.search(r'\b(?:dung|chua|cam)\b', t) or re.search(
-        r'\bkhong\s+(?:bat|tat|mo|dong|chinh|giam|tang|dat|set)\b', t
-    ):
+    if _is_negative_control(t):
         return {'intent': 'chat', 'level': None, 'hall_name': None}
 
     if any(w in t for w in ('trang thai thiet bi', 'nhiet do', 'do am', 'cam bien', 'bao nhieu do', 'den dang', 'quat dang')):
@@ -86,8 +91,13 @@ def heuristic_route(text: str) -> dict:
 
 
 def classify(text: str) -> tuple[dict, int]:
-    """Classify user intent using Qwen3-8B with deterministic safety validation."""
+    """Route clear controls locally; use Qwen3-8B for implicit requests."""
     fallback = heuristic_route(text)
+    folded_text = _fold(text)
+    if _is_negative_control(folded_text):
+        return fallback, 0
+    if fallback['intent'] in {'light', 'fan', 'door_unlock'}:
+        return fallback, 0
     if not llm_configured():
         return fallback, 0
 
@@ -118,13 +128,22 @@ def classify(text: str) -> tuple[dict, int]:
         else:
             hall_name = hall_name.strip()[:80]
 
-        # Safety boundary: require explicit device/door command in text before IoT write.
+        # Explicit commands use deterministic bounds. Implicit requests require
+        # a quoted phrase from the actual transcript and a concrete level.
         if intent in {'light', 'fan'}:
-            if fallback['intent'] != intent:
-                return fallback, latency_ms
             level = parsed.get('level')
+            if fallback['intent'] == intent:
+                if fallback['level'] is not None:
+                    level = fallback['level']
+            else:
+                evidence = parsed.get('control_evidence')
+                if not isinstance(evidence, str):
+                    return fallback, latency_ms
+                folded_evidence = _fold(evidence.strip())
+                if len(folded_evidence) < 6 or folded_evidence not in folded_text:
+                    return fallback, latency_ms
             if type(level) is not int or not (0 <= level <= 100):
-                level = fallback['level']
+                return fallback, latency_ms
             return {'intent': intent, 'level': level, 'hall_name': hall_name}, latency_ms
 
         if intent == 'door_unlock' and fallback['intent'] != 'door_unlock':
@@ -140,7 +159,7 @@ def classify(text: str) -> tuple[dict, int]:
 
 def chat_reply(text: str, history: list[dict[str, str]] | None = None) -> tuple[str, int]:
     """Generate short Vietnamese response via Modal Qwen3-8B."""
-    fallback = f'Tôi đã nhận được yêu cầu của bạn. Bạn vừa nói: {text}'
+    fallback = 'Tôi không nghe rõ, cậu có thể nói lại được không?'
     if not llm_configured():
         return fallback, 0
 

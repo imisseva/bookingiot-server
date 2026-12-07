@@ -152,7 +152,7 @@ def device_voice(request):
         return JsonResponse({'success': False, 'error': 'stt_unavailable'}, status=503)
     if not transcript:
         return JsonResponse({'success': False, 'action': 'stt_empty', 'transcript': '',
-                             'reply_text': 'Tôi không nghe rõ, vui lòng nói lại.'}, status=200)
+                             'reply_text': 'Tôi không nghe rõ, cậu có thể nói lại được không?'}, status=200)
     result, status = _device_result(transcript, node)
     reply = result.get('reply_text') or ''
     result['audio_base64'] = None

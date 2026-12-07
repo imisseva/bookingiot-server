@@ -98,7 +98,7 @@ class DefaultVoiceAIService implements VoiceAIService {
         totalWatch.stop();
         return const VoiceAIResponse(
           transcript: '',
-          replyText: 'Không nhận diện được giọng nói. Vui lòng nói rõ hơn.',
+          replyText: 'Tôi không nghe rõ, cậu có thể nói lại được không?',
           action: 'stt_empty',
         );
       }
@@ -172,7 +172,7 @@ class DefaultVoiceAIService implements VoiceAIService {
 
     final replyText = (agentRes['reply_text'] as String? ?? '').trim().isNotEmpty
         ? (agentRes['reply_text'] as String).trim()
-        : 'Tôi đã nhận được yêu cầu của bạn.';
+        : 'Tôi không nghe rõ, cậu có thể nói lại được không?';
 
     final action = agentRes['action'] as String? ?? 'chat_reply';
     final data = agentRes['data'] is Map<String, dynamic>
