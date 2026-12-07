@@ -2,6 +2,7 @@ import uuid
 from datetime import timedelta, timezone as dt_timezone
 from django.conf import settings
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from apps.notifications.services import push_websocket_group
 from .models import IoTDevice, DeviceCommand, AutomationConfig
 from apps.bookings.models import Booking, AttendanceLog
@@ -70,7 +71,7 @@ def ensure_hall_iot_setup(hall):
     config, _ = AutomationConfig.objects.get_or_create(
         hall=hall,
         defaults={
-            'empty_timeout_minutes': 3,
+            'empty_timeout_minutes': settings.IOT_EMPTY_ROOM_TIMEOUT_MINUTES,
             'temp_threshold': 25.0,
             'temp_step_percent': 5,
         }
@@ -198,7 +199,7 @@ def send_device_command(device, action, payload, source='MANUAL', issued_by=None
     )
 
     # Cập nhật desired_state và state hiển thị ngay trên UI (reported_state sẽ cập nhật khi ESP32/Pi trả result/state)
-    device.desired_state = {'level': level, 'updated_at': now.isoformat()}
+    device.desired_state = {'level': level, 'updated_at': now.isoformat(), 'source': source}
     device.state = {'level': level}
     device.save(update_fields=['desired_state', 'state', 'updated_at'])
 
@@ -288,7 +289,19 @@ def calculate_auto_light_level(occupancy, capacity):
     return 70
 
 
-def evaluate_hall_automation(hall, current_temp=None, force_empty_off=False):
+def _voice_override_active(device):
+    """Keep an acknowledged voice preference through short sensor updates."""
+    desired = device.desired_state if device else None
+    if not isinstance(desired, dict) or desired.get('source') != 'LLM':
+        return False
+    updated_at = parse_datetime(str(desired.get('updated_at') or ''))
+    if updated_at is None or timezone.is_naive(updated_at):
+        return False
+    minutes = max(0, int(getattr(settings, 'IOT_VOICE_OVERRIDE_MINUTES', 10)))
+    return timezone.now() - updated_at < timedelta(minutes=minutes)
+
+
+def evaluate_hall_automation(hall, current_temp=None):
     """
     Bộ máy Tự động hóa IoT phía Backend (Automation Engine v2.0):
     - Nếu phòng không còn người (occupancy == 0): tự động đưa Đèn PWM -> 0% và Quạt PWM -> 0%.
@@ -316,13 +329,11 @@ def evaluate_hall_automation(hall, current_temp=None, force_empty_off=False):
     actions_taken = []
 
     if hall.occupancy <= 0:
-        should_turn_off = force_empty_off
-        if not should_turn_off and hall.empty_since:
-            elapsed = (timezone.now() - hall.empty_since).total_seconds() / 60.0
-            if elapsed >= config.empty_timeout_minutes:
-                should_turn_off = True
-        elif not hall.empty_since:
-            should_turn_off = True
+        if hall.empty_since is None:
+            hall.empty_since = timezone.now()
+            hall.save(update_fields=['empty_since'])
+        elapsed = (timezone.now() - hall.empty_since).total_seconds() / 60.0
+        should_turn_off = elapsed >= max(0, settings.IOT_EMPTY_ROOM_TIMEOUT_MINUTES)
 
         if should_turn_off:
             if light_dev and int((light_dev.state or {}).get('level', 0)) > 0:
@@ -333,14 +344,14 @@ def evaluate_hall_automation(hall, current_temp=None, force_empty_off=False):
                 send_device_command(fan_dev, 'set_level', {'value': 0}, source='AUTO')
                 actions_taken.append("Tắt Quạt DC (0%)")
     else:
-        if light_dev:
+        if light_dev and not _voice_override_active(light_dev):
             target_light = calculate_auto_light_level(hall.occupancy, hall.capacity)
             current_light = int((light_dev.state or {}).get('level', 0))
             if current_light != target_light:
                 send_device_command(light_dev, 'set_level', {'value': target_light}, source='AUTO')
                 actions_taken.append(f"Đèn PWM -> {target_light}%")
 
-        if fan_dev:
+        if fan_dev and not _voice_override_active(fan_dev):
             target_speed = calculate_auto_fan_speed(hall.occupancy, current_temp, config)
             current_speed = int((fan_dev.state or {}).get('level', 0))
             if abs(target_speed - current_speed) >= 5 or (current_speed == 0 and target_speed > 0):
@@ -481,7 +492,7 @@ def handle_person_exited(hall, source='infrared_sequence_confirmed', occurred_at
 
     hall.save(update_fields=['occupancy', 'empty_since'])
 
-    auto_res = evaluate_hall_automation(hall, force_empty_off=(hall.occupancy == 0))
+    auto_res = evaluate_hall_automation(hall)
     actions = auto_res.get('actions', [])
 
     push_websocket_group(f"iot_hall_ui_{hall.id}", {

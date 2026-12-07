@@ -484,7 +484,7 @@ def api_node_config(request):
             'occupancy': hall.occupancy,
         },
         'automation': {
-            'empty_timeout_minutes': config.empty_timeout_minutes,
+            'empty_timeout_minutes': settings.IOT_EMPTY_ROOM_TIMEOUT_MINUTES,
             'temp_threshold': config.temp_threshold,
             'temp_step_percent': config.temp_step_percent,
             'fan_rules': config.fan_rules,
