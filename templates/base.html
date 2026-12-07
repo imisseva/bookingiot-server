@@ -19,6 +19,9 @@
     <!-- SpaceBook Core Stylesheet -->
     <link rel="stylesheet" href="{% static 'css/spacebook.css' %}">
 
+    <!-- Turbo Drive: smooth SPA-like navigation without full page reloads -->
+    <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.12/dist/turbo.es2017-umd.js"></script>
+
     {% block extra_css %}{% endblock %}
 
     <!-- Immediate Sidebar State Check to prevent layout flicker -->
@@ -75,14 +78,17 @@
     </div>
 
     <!-- Realtime Notification Toast Container -->
-    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1100; max-width: 420px; width: 100%;" id="toastContainer"></div>
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1100; max-width: 420px; width: 100%;" id="toastContainer" data-turbo-permanent></div>
 
     <!-- Bootstrap 5 JS Bundle -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" data-turbo-eval="false"></script>
 
     <!-- Sidebar Collapsible Toggle Script -->
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
+    <script data-turbo-eval="false">
+        document.addEventListener('turbo:load', function() {
+            if (document.documentElement.classList.contains('sidebar-collapsed')) {
+                document.body.classList.add('sidebar-collapsed');
+            }
             const mobileToggleBtn = document.getElementById('sidebarMobileToggleBtn');
             const backdrop = document.getElementById('sidebarBackdrop');
             const toggleTriggers = document.querySelectorAll('.sidebar-toggle-trigger');
@@ -124,20 +130,23 @@
                     }
                 });
             });
+        });
 
-            // Close mobile drawer on escape key
+        // Close mobile drawer on escape key (bind once)
+        if (!window.__sbEscapeBound) {
+            window.__sbEscapeBound = true;
             document.addEventListener('keydown', function(e) {
                 if (e.key === 'Escape' && document.body.classList.contains('sidebar-mobile-open')) {
                     document.body.classList.remove('sidebar-mobile-open');
                 }
             });
-        });
+        }
     </script>
 
     <!-- Realtime Notifications Client -->
-    <script src="{% static 'js/notifications.js' %}"></script>
+    <script src="{% static 'js/notifications.js' %}" data-turbo-eval="false"></script>
     {% if user.is_authenticated %}
-    <script>
+    <script data-turbo-eval="false">
         initGlobalNotifications({ wsBase: '{{ WS_BASE_URL|default:"" }}' });
     </script>
     {% endif %}

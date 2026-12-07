@@ -440,7 +440,7 @@
     }
 
     // Tự động mở đúng tab khi URL có query param ?tab=mybookings / ?tab=invitations / ?tab=rooms
-    document.addEventListener('DOMContentLoaded', function() {
+    function initDashboardTab() {
         const urlParams = new URLSearchParams(window.location.search);
         const tabParam = urlParams.get('tab');
         if (tabParam === 'mybookings') {
@@ -452,6 +452,11 @@
         } else if (tabParam === 'approved') {
             activateTab('tab-approved-btn');
         }
-    });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initDashboardTab);
+    } else {
+        initDashboardTab();
+    }
 </script>
 {% endblock %}

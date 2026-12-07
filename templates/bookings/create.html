@@ -127,30 +127,38 @@
 </div>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const select = document.getElementById('hallSelect');
-        const img = document.getElementById('previewRoomImg');
-        const name = document.getElementById('previewRoomName');
-        const loc = document.getElementById('previewRoomLocation');
-        const cap = document.getElementById('previewRoomCapacity');
-        const desc = document.getElementById('previewRoomDesc');
+    (function() {
+        function initCreateBooking() {
+            const select = document.getElementById('hallSelect');
+            const img = document.getElementById('previewRoomImg');
+            const name = document.getElementById('previewRoomName');
+            const loc = document.getElementById('previewRoomLocation');
+            const cap = document.getElementById('previewRoomCapacity');
+            const desc = document.getElementById('previewRoomDesc');
+            if (!select) return;
 
-        function updatePreview() {
-            const opt = select.options[select.selectedIndex];
-            if (opt && opt.value) {
-                const optImg = opt.getAttribute('data-image');
-                if (optImg) {
-                    img.src = optImg;
+            function updatePreview() {
+                const opt = select.options[select.selectedIndex];
+                if (opt && opt.value) {
+                    const optImg = opt.getAttribute('data-image');
+                    if (optImg) {
+                        img.src = optImg;
+                    }
+                    name.textContent = opt.getAttribute('data-name') || 'Không gian phòng họp';
+                    loc.textContent = opt.getAttribute('data-location') || 'Khu vực văn phòng';
+                    cap.textContent = (opt.getAttribute('data-capacity') || '0') + ' chỗ ngồi';
+                    desc.textContent = opt.getAttribute('data-desc') || 'Phòng họp thông minh tích hợp nhận diện khuôn mặt và điều khiển IoT.';
                 }
-                name.textContent = opt.getAttribute('data-name') || 'Không gian phòng họp';
-                loc.textContent = opt.getAttribute('data-location') || 'Khu vực văn phòng';
-                cap.textContent = (opt.getAttribute('data-capacity') || '0') + ' chỗ ngồi';
-                desc.textContent = opt.getAttribute('data-desc') || 'Phòng họp thông minh tích hợp nhận diện khuôn mặt và điều khiển IoT.';
             }
-        }
 
-        select.addEventListener('change', updatePreview);
-        updatePreview();
-    });
+            select.addEventListener('change', updatePreview);
+            updatePreview();
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initCreateBooking);
+        } else {
+            initCreateBooking();
+        }
+    })();
 </script>
 {% endblock %}

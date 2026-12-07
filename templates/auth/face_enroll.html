@@ -3,6 +3,10 @@
 
 {% block title %}Hồ sơ Khuôn mặt Face ID - SpaceBook IoT{% endblock %}
 
+{% block extra_css %}
+<meta name="turbo-visit-control" content="reload">
+{% endblock %}
+
 {% block content %}
 {% if face_pending %}<p class="alert alert-info">Hồ sơ Face ID đang chờ duyệt.</p>{% endif %}
 <div class="row justify-content-center my-3">

@@ -285,7 +285,10 @@
             .catch(function () {});
     }
 
-    setInterval(syncOverview, 2500);
+    var overviewTimer = setInterval(syncOverview, 2500);
+    document.addEventListener('turbo:before-visit', function () {
+        clearInterval(overviewTimer);
+    }, { once: true });
 })();
 </script>
 {% endblock %}
