@@ -14,11 +14,19 @@ INTENT_CLASSIFIER_PROMPT = (
     "{\n"
     '  "intent": "chat|list_halls|hall_info|iot_status|light|fan|door_unlock|my_bookings|hall_schedule|meeting_info",\n'
     '  "level": null,\n'
+    '  "control_evidence": null,\n'
     '  "hall_name": null\n'
     "}\n"
     "Quy tắc:\n"
-    "- light / fan: khi người dùng yêu cầu bật, tắt, tăng, giảm, chỉnh đèn hoặc quạt. "
-    "level là số nguyên 0..100 (bật=100, tắt=0, không rõ=null).\n"
+    "- light / fan: nhận cả lệnh trực tiếp và nhu cầu điều chỉnh môi trường rõ nghĩa. "
+    "Ví dụ: 'bật đèn' hoặc 'phòng tối quá' -> light, level=100; "
+    "'tắt đèn' -> light, level=0; 'sáng chói quá' -> light, level=40; "
+    "'trời nóng quá' hoặc 'phòng oi bức' -> fan, level=100; "
+    "'gió mạnh quá' -> fan, level=30; 'tắt quạt' -> fan, level=0. "
+    "Nếu người dùng nêu phần trăm thì dùng đúng mức đó. "
+    "Không tự điều khiển khi chỉ hỏi trạng thái, nói phủ định, kể lại lời người khác hoặc câu mơ hồ.\n"
+    "- control_evidence: với light/fan, trích nguyên văn cụm từ trong câu người dùng chứng minh cần điều khiển; "
+    "với intent khác đặt null. Không bịa thêm từ không có trong câu.\n"
     "- iot_status: hỏi trạng thái đèn, quạt, nhiệt độ, độ ẩm, cảm biến trong phòng.\n"
     "- door_unlock: yêu cầu mở cửa / mở khóa phòng họp.\n"
     "- list_halls: hỏi danh sách các phòng họp.\n"

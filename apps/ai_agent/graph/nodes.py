@@ -237,7 +237,7 @@ def chat_node(state: AgentState) -> AgentState:
         return {
             'success': True,
             'action': 'chat_reply',
-            'reply_text': f'Tôi đã nhận được yêu cầu của bạn: {text}',
+            'reply_text': 'Tôi không nghe rõ, cậu có thể nói lại được không?',
             'data': {},
         }
 

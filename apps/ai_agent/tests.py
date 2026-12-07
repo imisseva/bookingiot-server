@@ -8,7 +8,7 @@ from django.test import RequestFactory, SimpleTestCase
 
 from apps.ai_agent import views
 from apps.ai_agent.graph.builder import get_agent_graph
-from apps.ai_agent.graph.router import chat_reply, heuristic_route
+from apps.ai_agent.graph.router import chat_reply, classify, heuristic_route
 from apps.ai_agent.services.llm_service import LLMTimeoutError
 from apps.ai_agent.tools.iot_tools import is_iot_execution_enabled, issue_door_unlock_command, issue_level_command
 from apps.ai_agent.tools.device_tools import device_set_level
@@ -19,8 +19,53 @@ class RouterAndGraphTests(SimpleTestCase):
         self.assertEqual(heuristic_route('Bật đèn lên')['intent'], 'light')
         self.assertEqual(heuristic_route('Bật đèn lên')['level'], 100)
 
+    @patch('apps.ai_agent.graph.router.complete_chat')
+    @patch('apps.ai_agent.graph.router.llm_configured', return_value=True)
+    def test_explicit_light_command_skips_llm(self, _configured, mock_llm):
+        route, latency = classify('Bật đèn lên')
+        self.assertEqual((route['intent'], route['level'], latency), ('light', 100, 0))
+        mock_llm.assert_not_called()
+
     def test_light_level(self):
         self.assertEqual(heuristic_route('Giảm đèn xuống 35%')['level'], 35)
+
+    @patch('apps.ai_agent.graph.router.complete_chat', return_value=(
+        '{"intent":"light","level":100,"control_evidence":"phòng tối quá","hall_name":null}', 5))
+    @patch('apps.ai_agent.graph.router.llm_configured', return_value=True)
+    def test_llm_understands_dark_room(self, _configured, _llm):
+        route, _ = classify('Phòng tối quá.')
+        self.assertEqual((route['intent'], route['level']), ('light', 100))
+
+    @patch('apps.ai_agent.graph.router.complete_chat', return_value=(
+        '{"intent":"fan","level":100,"control_evidence":"trời nóng quá","hall_name":null}', 5))
+    @patch('apps.ai_agent.graph.router.llm_configured', return_value=True)
+    def test_llm_understands_hot_room(self, _configured, _llm):
+        route, _ = classify('Trời nóng quá.')
+        self.assertEqual((route['intent'], route['level']), ('fan', 100))
+
+    def test_negated_discomfort_does_not_control_device(self):
+        self.assertEqual(heuristic_route('Phòng không tối.')['intent'], 'chat')
+        self.assertEqual(heuristic_route('Trời không nóng.')['intent'], 'chat')
+
+    @patch('apps.ai_agent.graph.router.complete_chat', return_value=(
+        '{"intent":"light","level":100,"control_evidence":"phòng tối quá","hall_name":null}', 5))
+    @patch('apps.ai_agent.graph.router.llm_configured', return_value=True)
+    def test_llm_must_quote_actual_control_evidence(self, _configured, _llm):
+        route, _ = classify('Câu hỏi chung về phòng họp')
+        self.assertEqual(route['intent'], 'chat')
+
+    @patch('apps.ai_agent.graph.router.complete_chat', return_value=(
+        '{"intent":"light","level":100,"control_evidence":"phòng không tối","hall_name":null}', 5))
+    @patch('apps.ai_agent.graph.router.llm_configured', return_value=True)
+    def test_negative_environment_statement_is_vetoed(self, _configured, mock_llm):
+        route, _ = classify('Phòng không tối.')
+        self.assertEqual(route['intent'], 'chat')
+        mock_llm.assert_not_called()
+
+    @patch('apps.ai_agent.graph.router.llm_configured', return_value=False)
+    def test_implicit_control_needs_llm(self, _configured):
+        route, _ = classify('Phòng tối quá.')
+        self.assertEqual(route['intent'], 'chat')
 
     def test_negative_command_not_executed(self):
         self.assertEqual(heuristic_route('Đừng bật đèn phòng họp')['intent'], 'chat')
@@ -295,4 +340,4 @@ class ModalQwenConfigTests(SimpleTestCase):
         from apps.ai_agent.services.llm_service import llm_configured
         self.assertFalse(llm_configured())
         reply, _ = chat_reply('Xin chào Alexa')
-        self.assertIn('Bạn vừa nói', reply)
+        self.assertEqual(reply, 'Tôi không nghe rõ, cậu có thể nói lại được không?')
