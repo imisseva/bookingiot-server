@@ -307,7 +307,6 @@ def api_v1_recognitions(request):
             hall=hall,
             booking=active_booking,
             result='NO_FACE',
-            snapshot=snapshot_file,
         )
         return JsonResponse(
             _format_v2_recognition_response(
@@ -342,7 +341,7 @@ def api_v1_recognitions(request):
             matched_user=None,
             similarity=similarity,
             result='UNKNOWN_FACE',
-            snapshot=snapshot_file,
+            snapshot=None if stranger_storage_url else snapshot_file,
             snapshot_url=stranger_storage_url,
         )
         notify_stranger_alert(event)
@@ -406,7 +405,7 @@ def api_v1_recognitions(request):
             matched_user=matched_user,
             similarity=similarity,
             result=deny_result or 'DENIED_NOT_INVITED',
-            snapshot=snapshot_file,
+            snapshot=None if guest_storage_url else snapshot_file,
             snapshot_url=guest_storage_url,
         )
         notify_stranger_alert(event)
@@ -441,7 +440,6 @@ def api_v1_recognitions(request):
         matched_user=matched_user,
         similarity=similarity,
         result='GRANTED',
-        snapshot=snapshot_file,
     )
 
     return JsonResponse(

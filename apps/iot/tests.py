@@ -392,3 +392,68 @@ class SmartMeetingRoomProtocolV2Tests(TestCase):
         ctrl_json = res_ctrl.json()
         self.assertTrue(ctrl_json['ok'])
         self.assertEqual(ctrl_json['live']['fan_level'], 65)
+
+    def test_recognition_snapshot_avoids_local_when_supabase_ok_or_granted(self):
+        import tempfile
+        from django.test import override_settings
+
+        with tempfile.TemporaryDirectory() as tmp_media, override_settings(MEDIA_ROOT=tmp_media):
+            # 1. Người lạ + Supabase OK -> chỉ lưu snapshot_url, không lưu file local
+            with patch('apps.iot.views.extract_single_embedding', return_value=[0.0] * 512), \
+                 patch('apps.iot.views.match_face_vector', return_value={'user': None, 'similarity': 0.1}), \
+                 patch('apps.iot.views.upload_stranger_snapshot', return_value='https://supabase.test/stranger.jpg'):
+                res_unknown = self.client.post(
+                    reverse('api_v1_recognitions'),
+                    data={
+                        'request_id': 'rec_snap_001',
+                        'room_id': self.node.effective_room_id,
+                        'device_id': self.node.effective_device_id,
+                        'purpose': 'entry',
+                        'image': _dummy_aligned_face_file('stranger.jpg'),
+                    },
+                    **self.bearer_headers
+                )
+            self.assertEqual(res_unknown.status_code, 200)
+            ev_unknown = AccessEvent.objects.get(request_id='rec_snap_001')
+            self.assertEqual(ev_unknown.snapshot_url, 'https://supabase.test/stranger.jpg')
+            self.assertFalse(bool(ev_unknown.snapshot))
+
+            # 2. Hợp lệ (GRANTED) -> không lưu file local
+            self.part_member.invite_status = 'ACCEPTED'
+            self.part_member.save()
+            with patch('apps.iot.views.extract_single_embedding', return_value=self.member_vec):
+                res_ok = self.client.post(
+                    reverse('api_v1_recognitions'),
+                    data={
+                        'request_id': 'rec_snap_002',
+                        'room_id': self.node.effective_room_id,
+                        'device_id': self.node.effective_device_id,
+                        'purpose': 'entry',
+                        'image': _dummy_aligned_face_file('member.jpg'),
+                    },
+                    **self.bearer_headers
+                )
+            self.assertEqual(res_ok.status_code, 200)
+            ev_ok = AccessEvent.objects.get(request_id='rec_snap_002')
+            self.assertEqual(ev_ok.result, 'GRANTED')
+            self.assertFalse(bool(ev_ok.snapshot))
+
+            # 3. Người lạ + Supabase lỗi (None) -> fallback lưu file local
+            with patch('apps.iot.views.extract_single_embedding', return_value=[0.0] * 512), \
+                 patch('apps.iot.views.match_face_vector', return_value={'user': None, 'similarity': 0.1}), \
+                 patch('apps.iot.views.upload_stranger_snapshot', return_value=None):
+                res_fallback = self.client.post(
+                    reverse('api_v1_recognitions'),
+                    data={
+                        'request_id': 'rec_snap_003',
+                        'room_id': self.node.effective_room_id,
+                        'device_id': self.node.effective_device_id,
+                        'purpose': 'entry',
+                        'image': _dummy_aligned_face_file('fallback.jpg'),
+                    },
+                    **self.bearer_headers
+                )
+            self.assertEqual(res_fallback.status_code, 200)
+            ev_fallback = AccessEvent.objects.get(request_id='rec_snap_003')
+            self.assertIsNone(ev_fallback.snapshot_url)
+            self.assertTrue(bool(ev_fallback.snapshot))
