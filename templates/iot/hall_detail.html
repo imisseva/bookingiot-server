@@ -12,12 +12,12 @@
 <!-- Header Bar -->
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
     <div class="d-flex align-items-center gap-3">
-        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm" title="Quay lại">
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm" aria-label="Quay lại bảng điều khiển" title="Quay lại">
             <i class="bi bi-arrow-left"></i>
         </a>
         <div>
             <div class="d-flex align-items-center gap-2">
-                <h3 class="fw-bold mb-0 text-dark">{{ hall.name }}</h3>
+                <h1 class="fw-medium mb-0 text-dark" style="font-size: 28px; line-height: 1.15;">{{ hall.name }}</h1>
                 {% if hall.status == 'Được sử dụng' %}
                 <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Sẵn sàng</span>
                 {% elif hall.status == 'Đang bảo trì' %}
@@ -66,7 +66,7 @@
 <div class="row g-4 mb-4">
     <div class="col-lg-7">
         <div class="card-custom p-4 h-100">
-            <h6 class="fw-medium text-dark mb-3" style="font-size: 14px;">Thông tin không gian &amp; Trang bị</h6>
+            <h2 class="fw-medium text-dark mb-3" style="font-size: 15px;">Thông tin không gian &amp; Trang bị</h2>
             <p class="text-secondary small mb-4" style="line-height: 1.7;">
                 {{ hall.description|default:"Phòng họp tiêu chuẩn tích hợp hệ thống trình chiếu và âm thanh hội nghị." }}
             </p>
@@ -101,14 +101,14 @@
 
     <div class="col-lg-5">
         <div class="card-custom p-4 h-100">
-            <h6 class="fw-medium text-dark mb-3" style="font-size: 14px;">Lịch họp đã duyệt tại phòng</h6>
+            <h2 class="fw-medium text-dark mb-3" style="font-size: 15px;">Lịch họp đã duyệt tại phòng</h2>
             <div class="table-responsive">
                 <table class="table table-custom align-middle small mb-0">
                     <thead>
                         <tr>
-                            <th>Cuộc họp</th>
-                            <th>Chủ trì</th>
-                            <th>Thời gian</th>
+                            <th scope="col">Cuộc họp</th>
+                            <th scope="col">Chủ trì</th>
+                            <th scope="col">Thời gian</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -216,17 +216,17 @@
     </div>
 
     <!-- Thông báo phản hồi lệnh tức thời -->
-    <div id="iotControlFeedback" class="alert alert-success py-2 px-3 small d-none mb-3" style="border-radius: 9px;"></div>
+    <div id="iotControlFeedback" class="alert alert-success py-2 px-3 small d-none mb-3" role="status" aria-live="polite" style="border-radius: 8px;"></div>
 
     <!-- Banner Cảnh báo Cháy Realtime -->
     {% if node.is_online and fire_detected %}
-    <div id="fireAlertBanner" class="alert alert-danger d-flex align-items-center gap-3 mb-4" role="alert" style="border-left: 4px solid #dc2626;">
+    <div id="fireAlertBanner" class="alert alert-danger d-flex align-items-center gap-3 mb-4" role="alert">
     {% else %}
-    <div id="fireAlertBanner" class="alert alert-danger d-flex align-items-center gap-3 mb-4 d-none" role="alert" style="border-left: 4px solid #dc2626;">
+    <div id="fireAlertBanner" class="alert alert-danger d-flex align-items-center gap-3 mb-4 d-none" role="alert">
     {% endif %}
         <i class="bi bi-exclamation-triangle-fill fs-3 text-danger"></i>
         <div>
-            <div class="fw-bold">CẢNH BÁO CHÁY TẠI {{ hall.name|upper }}!</div>
+            <div class="fw-medium">Cảnh báo cháy tại {{ hall.name }}</div>
             <div class="small">Cảm biến báo cháy từ phần cứng vừa kích hoạt cảnh báo an toàn.</div>
         </div>
     </div>
@@ -294,9 +294,9 @@
                     <div class="card-custom p-3.5 h-100 d-flex flex-column justify-content-between" id="lightControlCard">
                         <div>
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <h6 class="fw-bold mb-0 text-dark">
-                                    <i class="bi bi-lightbulb-fill text-warning me-1"></i>Đèn Chiếu Sáng PWM
-                                </h6>
+                                <h3 class="fw-medium mb-0 text-dark" style="font-size: 14px;">
+                                    <i class="bi bi-lightbulb text-muted me-1"></i>Đèn chiếu sáng
+                                </h3>
                                 {% if not node.is_online %}
                                 <span id="lightPowerBadge" class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Không nhận được</span>
                                 {% elif light_level > 0 %}
@@ -319,9 +319,9 @@
                             {% csrf_token %}
                             <input type="hidden" name="cmd_type" value="set_light_level">
                             {% if node.is_online %}
-                            <input type="range" name="level" class="form-range mb-2" min="0" max="100" step="5" value="{{ light_level|default:0 }}" id="lightRangeInput">
+                            <input type="range" name="level" class="form-range mb-2" min="0" max="100" step="5" value="{{ light_level|default:0 }}" id="lightRangeInput" aria-label="Điều chỉnh độ sáng đèn (%)">
                             {% else %}
-                            <input type="range" name="level" class="form-range mb-2" min="0" max="100" step="5" value="0" id="lightRangeInput" disabled>
+                            <input type="range" name="level" class="form-range mb-2" min="0" max="100" step="5" value="0" id="lightRangeInput" aria-label="Điều chỉnh độ sáng đèn (%)" disabled>
                             {% endif %}
 
                             <div class="d-flex gap-1.5 mb-2.5">
@@ -361,9 +361,9 @@
                     <div class="card-custom p-3.5 h-100 d-flex flex-column justify-content-between" id="fanControlCard">
                         <div>
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <h6 class="fw-bold mb-0 text-dark">
-                                    <i class="bi bi-fan text-info me-1"></i>Quạt Động Cơ DC PWM
-                                </h6>
+                                <h3 class="fw-medium mb-0 text-dark" style="font-size: 14px;">
+                                    <i class="bi bi-fan text-muted me-1"></i>Quạt thông gió
+                                </h3>
                                 {% if not node.is_online %}
                                 <span id="fanPowerBadge" class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Không nhận được</span>
                                 {% elif fan_level > 0 %}
@@ -386,9 +386,9 @@
                             {% csrf_token %}
                             <input type="hidden" name="cmd_type" value="set_fan_level">
                             {% if node.is_online %}
-                            <input type="range" name="level" class="form-range mb-2" min="0" max="100" step="5" value="{{ fan_level|default:0 }}" id="fanRangeInput">
+                            <input type="range" name="level" class="form-range mb-2" min="0" max="100" step="5" value="{{ fan_level|default:0 }}" id="fanRangeInput" aria-label="Điều chỉnh tốc độ quạt (%)">
                             {% else %}
-                            <input type="range" name="level" class="form-range mb-2" min="0" max="100" step="5" value="0" id="fanRangeInput" disabled>
+                            <input type="range" name="level" class="form-range mb-2" min="0" max="100" step="5" value="0" id="fanRangeInput" aria-label="Điều chỉnh tốc độ quạt (%)" disabled>
                             {% endif %}
 
                             <div class="d-flex gap-1.5 mb-2.5">
@@ -434,97 +434,104 @@
             </div>
         </div>
 
-        <!-- Cột phải: Nhật ký Lệnh MQTT Realtime & Sự kiện Cảm biến Cửa -->
+        <!-- Cột phải: Nhật ký Lệnh & Sự kiện Cảm biến Cửa (Progressive Disclosure) -->
         <div class="col-lg-5">
-            <!-- Lịch sử lệnh MQTT Realtime -->
-            <div class="card-custom p-4 mb-4">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h6 class="fw-bold mb-0 text-dark">Nhật Ký Lệnh Điều Khiển</h6>
-                    <span class="badge bg-light text-secondary border" style="font-size: 0.7rem;">MQTT Realtime</span>
-                </div>
-                <div class="table-responsive" style="max-height: 245px;">
-                    <table class="table table-custom align-middle small mb-0">
-                        <thead>
-                            <tr>
-                                <th class="ps-3 nowrap">Thiết bị</th>
-                                <th>Mức đặt</th>
-                                <th class="nowrap text-center">Trạng thái</th>
-                                <th class="pe-3 nowrap text-end">Thời gian</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recentCommandsBody">
-                            {% for cmd in recent_commands %}
-                            <tr id="cmd-row-{{ cmd.command_id }}">
-                                <td class="ps-3 nowrap"><code>{{ cmd.device.code }}</code></td>
-                                <td>
-                                    <strong>{{ cmd.payload.value|default:0 }}%</strong>
-                                    <span class="text-muted" style="font-size: 0.72rem;">({{ cmd.source }})</span>
-                                </td>
-                                <td class="nowrap text-center">
-                                    {% if cmd.status == 'APPLIED' or cmd.status == 'ACKED' %}
-                                    <span class="badge bg-success-subtle text-success border border-success-subtle">{{ cmd.status }}</span>
-                                    {% elif cmd.status == 'FAILED' %}
-                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ cmd.status }}</span>
-                                    {% else %}
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ cmd.status }}</span>
-                                    {% endif %}
-                                </td>
-                                <td class="pe-3 nowrap text-end text-muted">{{ cmd.created_at|date:"H:i:s" }}</td>
-                            </tr>
-                            {% empty %}
-                            <tr id="emptyCommandsRow">
-                                <td colspan="4" class="text-center text-muted py-3 fst-italic">Chưa có lệnh điều khiển nào.</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+            <details class="card-custom p-4 mb-4">
+                <summary class="fw-medium text-dark d-flex justify-content-between align-items-center" style="font-size: 15px; cursor: pointer;">
+                    <span>Nhật ký kỹ thuật &amp; cảm biến cửa</span>
+                    <span class="font-mono text-muted" style="font-size: 12px;">Mở xem chi tiết</span>
+                </summary>
 
-            <!-- Nhật ký Vào/Ra từ Cảm biến Hồng ngoại tại Cửa (Raspberry Pi gửi lên) -->
-            <div class="card-custom p-4">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h6 class="fw-bold mb-0 text-dark">Sự Kiện Vào / Ra Qua Cửa</h6>
-                    <span class="badge bg-light text-secondary border" style="font-size: 0.7rem;">Từ Raspberry Pi</span>
+                <div class="mt-4 pt-3 border-top">
+                    <!-- Lịch sử lệnh MQTT -->
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h3 class="fw-medium mb-0 text-dark" style="font-size: 14px;">Nhật ký lệnh điều khiển</h3>
+                        <span class="font-mono text-muted" style="font-size: 12px;">Đồng bộ trực tiếp</span>
+                    </div>
+                    <div class="table-responsive mb-4" style="max-height: 245px;">
+                        <table class="table table-custom align-middle small mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="ps-3 nowrap">Thiết bị</th>
+                                    <th scope="col">Mức đặt</th>
+                                    <th scope="col" class="nowrap text-center">Trạng thái</th>
+                                    <th scope="col" class="pe-3 nowrap text-end">Thời gian</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentCommandsBody">
+                                {% for cmd in recent_commands %}
+                                <tr id="cmd-row-{{ cmd.command_id }}">
+                                    <td class="ps-3 nowrap"><code>{{ cmd.device.code }}</code></td>
+                                    <td>
+                                        <strong>{{ cmd.payload.value|default:0 }}%</strong>
+                                        <span class="text-muted" style="font-size: 12px;">({{ cmd.source }})</span>
+                                    </td>
+                                    <td class="nowrap text-center">
+                                        {% if cmd.status == 'APPLIED' %}
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle" title="APPLIED">Đã áp dụng</span>
+                                        {% elif cmd.status == 'ACKED' %}
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle" title="ACKED">Đã xác nhận</span>
+                                        {% elif cmd.status == 'FAILED' %}
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle" title="FAILED">Lỗi</span>
+                                        {% else %}
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ cmd.status }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="pe-3 nowrap text-end text-muted">{{ cmd.created_at|date:"H:i:s" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr id="emptyCommandsRow">
+                                    <td colspan="4" class="text-center text-muted py-3">Chưa có lệnh điều khiển nào.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Nhật ký Vào/Ra từ Cảm biến Hồng ngoại tại Cửa -->
+                    <div class="d-flex justify-content-between align-items-center mb-2 pt-3 border-top">
+                        <h3 class="fw-medium mb-0 text-dark" style="font-size: 14px;">Sự kiện vào / ra qua cửa</h3>
+                        <span class="font-mono text-muted" style="font-size: 12px;">Raspberry Pi</span>
+                    </div>
+                    <div class="text-muted mb-3" style="font-size: 12px;">
+                        Cửa phòng họp tự động xác thực và đóng/mở trực tiếp trên Raspberry Pi &amp; ESP32.
+                    </div>
+                    <div class="table-responsive" style="max-height: 215px;">
+                        <table class="table table-custom align-middle small mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="ps-3">Sự kiện</th>
+                                    <th scope="col">Thành viên</th>
+                                    <th scope="col" class="pe-3 text-end nowrap">Thời điểm</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentOccupancyBody">
+                                {% for oc in recent_occupancy %}
+                                <tr>
+                                    <td class="ps-3 nowrap">
+                                        {% if oc.event_type == 'person_entered' %}
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle">Vào (+1)</span>
+                                        {% elif oc.is_anomaly %}
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Bất thường</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary-subtle text-secondary border">Ra (-1)</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-truncate" style="max-width: 140px;">
+                                        {% if oc.person %}{{ oc.person.fullname }}{% else %}<span class="text-muted">Cảm biến IR</span>{% endif %}
+                                    </td>
+                                    <td class="pe-3 text-end text-muted nowrap">{{ oc.occurred_at|date:"H:i:s d/m" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted py-3">Chưa có lượt vào/ra nào từ Raspberry Pi.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-                <div class="text-muted mb-3" style="font-size: 0.74rem;">
-                    Cửa phòng họp tự động xác thực và đóng/mở trực tiếp trên Raspberry Pi &amp; ESP32.
-                </div>
-                <div class="table-responsive" style="max-height: 215px;">
-                    <table class="table table-custom align-middle small mb-0">
-                        <thead>
-                            <tr>
-                                <th class="ps-3">Sự kiện</th>
-                                <th>Thành viên</th>
-                                <th class="pe-3 text-end nowrap">Thời điểm</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recentOccupancyBody">
-                            {% for oc in recent_occupancy %}
-                            <tr>
-                                <td class="ps-3 nowrap">
-                                    {% if oc.event_type == 'person_entered' %}
-                                    <span class="badge bg-success-subtle text-success border border-success-subtle">Vào (+1)</span>
-                                    {% elif oc.is_anomaly %}
-                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Bất thường</span>
-                                    {% else %}
-                                    <span class="badge bg-secondary-subtle text-secondary border">Ra (-1)</span>
-                                    {% endif %}
-                                </td>
-                                <td class="text-truncate" style="max-width: 140px;">
-                                    {% if oc.person %}{{ oc.person.fullname }}{% else %}<span class="text-muted">Cảm biến IR</span>{% endif %}
-                                </td>
-                                <td class="pe-3 text-end text-muted nowrap">{{ oc.occurred_at|date:"H:i:s d/m" }}</td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="3" class="text-center text-muted py-3 fst-italic">Chưa có lượt vào/ra nào từ Raspberry Pi.</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+            </details>
         </div>
     </div>
 </div>

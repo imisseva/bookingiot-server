@@ -307,10 +307,9 @@
                                     {% if p.role != 'HOST' %}
                                     <form method="post"
                                         action="{% url 'booking_remove_participant' booking.id p.id %}"
-                                        class="d-inline m-0"
-                                        onsubmit="if(!confirm('Xóa thành viên này khỏi cuộc họp?')) return false; this.querySelector('button').disabled=true; return true;">
+                                        class="d-inline m-0">
                                         {% csrf_token %}
-                                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Xóa">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Xóa" data-confirm="Xóa thành viên này khỏi cuộc họp?">
                                             Xóa
                                         </button>
                                     </form>

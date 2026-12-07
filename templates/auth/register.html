@@ -9,7 +9,7 @@
         <div class="card-custom p-4 p-md-5 border-0 shadow-sm" style="border-radius: 16px;">
             <!-- Header -->
             <div class="mb-4 pb-3 border-bottom">
-                <h3 class="fw-bold text-dark mb-1" style="letter-spacing: -0.02em;">Tạo Tài Khoản &amp; Đăng Ký Face ID</h3>
+                <h1 class="fw-medium text-dark mb-1" style="font-size: 28px; line-height: 1.15;">Tạo tài khoản &amp; Đăng ký Face ID</h1>
                 <p class="text-muted small mb-0">
                     Cung cấp thông tin nhân sự và nạp 3 góc khuôn mặt để hệ thống nhận diện AI cấp quyền mở cửa tự động.
                 </p>
@@ -21,33 +21,33 @@
                 <div class="row g-4">
                     <!-- Cột 1: Thông tin tài khoản (5 cols) -->
                     <div class="col-lg-5">
-                        <div class="fw-medium text-dark mb-3" style="font-size: 13px;">
-                            1. Thông tin cá nhân
-                        </div>
+                        <h2 class="fw-medium text-dark mb-3" style="font-size: 14px;">
+                            Thông tin cá nhân
+                        </h2>
                         <div class="row g-3">
                             <div class="col-12">
-                                <label class="form-label fw-semibold small text-secondary">Tên đăng nhập <span class="text-danger">*</span></label>
-                                <input type="text" name="username" class="form-control" placeholder="nguyenvana" required value="{{ form.username.value|default:'' }}" style="height: 42px; border-radius: 8px;">
+                                <label for="regUsername" class="form-label fw-medium small text-secondary">Tên đăng nhập <span class="text-danger">*</span></label>
+                                <input type="text" id="regUsername" name="username" class="form-control" placeholder="nguyenvana" required value="{{ form.username.value|default:'' }}" style="height: 42px; border-radius: 8px;">
                             </div>
                             <div class="col-12">
-                                <label class="form-label fw-semibold small text-secondary">Họ và tên hiển thị <span class="text-danger">*</span></label>
-                                <input type="text" name="fullname" class="form-control" placeholder="Nguyễn Văn A" required value="{{ form.fullname.value|default:'' }}" style="height: 42px; border-radius: 8px;">
+                                <label for="regFullname" class="form-label fw-medium small text-secondary">Họ và tên hiển thị <span class="text-danger">*</span></label>
+                                <input type="text" id="regFullname" name="fullname" class="form-control" placeholder="Nguyễn Văn A" required value="{{ form.fullname.value|default:'' }}" style="height: 42px; border-radius: 8px;">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold small text-secondary">Email <span class="text-danger">*</span></label>
-                                <input type="email" name="email" class="form-control" placeholder="a@company.com" required value="{{ form.email.value|default:'' }}" style="height: 42px; border-radius: 8px;">
+                                <label for="regEmail" class="form-label fw-medium small text-secondary">Email <span class="text-danger">*</span></label>
+                                <input type="email" id="regEmail" name="email" class="form-control" placeholder="a@company.com" required value="{{ form.email.value|default:'' }}" style="height: 42px; border-radius: 8px;">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold small text-secondary">Số điện thoại</label>
-                                <input type="tel" name="phone" class="form-control" placeholder="0912345678" value="{{ form.phone.value|default:'' }}" style="height: 42px; border-radius: 8px;">
+                                <label for="regPhone" class="form-label fw-medium small text-secondary">Số điện thoại</label>
+                                <input type="tel" id="regPhone" name="phone" class="form-control" placeholder="0912345678" value="{{ form.phone.value|default:'' }}" style="height: 42px; border-radius: 8px;">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold small text-secondary">Mật khẩu <span class="text-danger">*</span></label>
-                                <input type="password" name="password" class="form-control" placeholder="Tối thiểu 4 ký tự" required style="height: 42px; border-radius: 8px;">
+                                <label for="regPassword" class="form-label fw-medium small text-secondary">Mật khẩu <span class="text-danger">*</span></label>
+                                <input type="password" id="regPassword" name="password" class="form-control" placeholder="Tối thiểu 4 ký tự" required style="height: 42px; border-radius: 8px;">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold small text-secondary">Xác nhận mật khẩu <span class="text-danger">*</span></label>
-                                <input type="password" name="password_confirmation" class="form-control" placeholder="Nhập lại mật khẩu" required style="height: 42px; border-radius: 8px;">
+                                <label for="regPasswordConfirm" class="form-label fw-medium small text-secondary">Xác nhận mật khẩu <span class="text-danger">*</span></label>
+                                <input type="password" id="regPasswordConfirm" name="password_confirmation" class="form-control" placeholder="Nhập lại mật khẩu" required style="height: 42px; border-radius: 8px;">
                             </div>
                         </div>
                     </div>
@@ -55,9 +55,9 @@
                     <!-- Cột 2: Đăng tải 3 ảnh khuôn mặt (7 cols) -->
                     <div class="col-lg-7">
                         <div class="d-flex justify-content-between align-items-center mb-3">
-                            <span class="fw-medium text-dark" style="font-size: 13px;">
-                                2. Nạp 3 góc mặt AI
-                            </span>
+                            <h2 class="fw-medium text-dark mb-0" style="font-size: 14px;">
+                                Nạp 3 góc mặt AI
+                            </h2>
                             <span class="badge bg-light text-secondary border fw-normal" style="font-size: 12px;">
                                 Tự kiểm tra 3 góc mặt
                             </span>

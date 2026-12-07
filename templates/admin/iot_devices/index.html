@@ -142,9 +142,9 @@
                             <a href="{% url 'admin_iot_device_edit' dev.id %}" class="btn btn-outline-secondary btn-sm" title="Chỉnh sửa">
                                 Sửa
                             </a>
-                            <form method="post" action="{% url 'admin_iot_device_delete' dev.id %}" class="d-inline m-0" onsubmit="return confirm('Xóa thiết bị IoT này khỏi phòng họp?')">
+                            <form method="post" action="{% url 'admin_iot_device_delete' dev.id %}" class="d-inline m-0">
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-outline-danger btn-sm" title="Xóa">
+                                <button type="submit" class="btn btn-outline-danger btn-sm" title="Xóa" data-confirm="Xóa thiết bị IoT này khỏi phòng họp?">
                                     Xóa
                                 </button>
                             </form>

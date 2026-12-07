@@ -6,32 +6,42 @@
 <div class="row justify-content-center my-3">
     <div class="col-xl-11 col-12">
         <div class="d-flex align-items-center mb-4 pb-2 border-bottom gap-3">
-            <a href="{% url 'halls_list' %}" class="btn btn-outline-secondary btn-sm" title="Quay lại" style="border-radius: 8px;">
+            <a href="{% url 'halls_list' %}" class="btn btn-outline-secondary btn-sm" aria-label="Quay lại danh sách phòng họp" title="Quay lại">
                 <i class="bi bi-arrow-left"></i>
             </a>
             <div>
-                <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">Đăng Ký Phòng Họp Thông Minh</h2>
+                <h1 class="fw-medium mb-0 text-dark" style="font-size: 28px; line-height: 1.15;">Đăng ký phòng họp thông minh</h1>
             </div>
         </div>
 
-        <form method="post" action="">
+        <form method="post" action="" id="bookingCreateForm">
             {% csrf_token %}
 
             <div class="row g-4">
                 <!-- CỘT TRÁI (7 CỘT): FORM NHẬP LIỆU -->
                 <div class="col-lg-7">
-                    <div class="card-custom p-4 border-0 shadow-sm" style="border-radius: 16px;">
-                        <div class="row g-3">
+                    <div class="card-custom p-4" style="border-radius: 16px;">
+                        <h2 class="fw-medium text-dark mb-3" style="font-size: 15px;">Thông tin cuộc họp</h2>
+                        <div class="row g-3 mb-4">
                             <!-- Tiêu đề cuộc họp -->
                             <div class="col-12">
-                                <label class="form-label fw-semibold small text-secondary">Chủ đề cuộc họp <span class="text-danger">*</span></label>
-                                <input type="text" name="Title" class="form-control" placeholder="ví dụ: Họp R&D Triển Khai IoT" required value="{{ title|default:'' }}" style="height: 42px; border-radius: 8px;">
+                                <label for="bookingTitle" class="form-label fw-medium small text-secondary">Chủ đề cuộc họp <span class="text-danger">*</span></label>
+                                <input type="text" id="bookingTitle" name="Title" class="form-control" placeholder="ví dụ: Họp R&amp;D triển khai IoT" required value="{{ title|default:'' }}" style="height: 42px;">
                             </div>
 
+                            <!-- Đơn vị tổ chức -->
+                            <div class="col-12">
+                                <label for="bookingCompany" class="form-label fw-medium small text-secondary">Đơn vị / Ban dự án</label>
+                                <input type="text" id="bookingCompany" name="Company" class="form-control" placeholder="ví dụ: Nhóm phát triển phần cứng" value="{{ company|default:'' }}" style="height: 42px;">
+                            </div>
+                        </div>
+
+                        <h2 class="fw-medium text-dark mb-3 pt-3 border-top" style="font-size: 15px;">Phòng &amp; Thời gian</h2>
+                        <div class="row g-3 mb-4">
                             <!-- Chọn Phòng họp -->
                             <div class="col-12">
-                                <label class="form-label fw-semibold small text-secondary">Chọn không gian phòng họp <span class="text-danger">*</span></label>
-                                <select name="Id_hall" id="hallSelect" class="form-select" required style="height: 42px; border-radius: 8px;">
+                                <label for="hallSelect" class="form-label fw-medium small text-secondary">Chọn không gian phòng họp <span class="text-danger">*</span></label>
+                                <select name="Id_hall" id="hallSelect" class="form-select" required style="height: 42px;">
                                     <option value="">-- Chọn phòng họp --</option>
                                     {% for hall in halls %}
                                     <option value="{{ hall.id }}"
@@ -49,43 +59,43 @@
 
                             <!-- Thời gian bắt đầu & kết thúc -->
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold small text-secondary">Bắt đầu <span class="text-danger">*</span></label>
-                                <input type="datetime-local" name="start_at" class="form-control" value="{{ default_start }}" required style="height: 42px; border-radius: 8px;">
+                                <label for="bookingStartAt" class="form-label fw-medium small text-secondary">Bắt đầu <span class="text-danger">*</span></label>
+                                <input type="datetime-local" id="bookingStartAt" name="start_at" class="form-control" value="{{ default_start }}" required style="height: 42px;">
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold small text-secondary">Kết thúc <span class="text-danger">*</span></label>
-                                <input type="datetime-local" name="end_at" class="form-control" value="{{ default_end }}" required style="height: 42px; border-radius: 8px;">
+                                <label for="bookingEndAt" class="form-label fw-medium small text-secondary">Kết thúc <span class="text-danger">*</span></label>
+                                <input type="datetime-local" id="bookingEndAt" name="end_at" class="form-control" value="{{ default_end }}" required style="height: 42px;">
+                                <div id="timeValidationMsg" class="text-danger small mt-1 d-none" role="alert">Giờ kết thúc phải sau giờ bắt đầu.</div>
                             </div>
+                        </div>
 
+                        <h2 class="fw-medium text-dark mb-3 pt-3 border-top" style="font-size: 15px;">Quy mô &amp; Nội dung</h2>
+                        <div class="row g-3">
                             <!-- Số người dự kiến & Ân hạn trễ -->
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold small text-secondary">Số người dự kiến <span class="text-danger">*</span></label>
-                                <input type="number" name="Attendee" class="form-control" min="1" value="{{ attendee|default:5 }}" required style="height: 42px; border-radius: 8px;">
+                                <label for="bookingAttendee" class="form-label fw-medium small text-secondary">Số người dự kiến <span class="text-danger">*</span></label>
+                                <input type="number" id="bookingAttendee" name="Attendee" class="form-control" min="1" value="{{ attendee|default:5 }}" required style="height: 42px;">
+                                <div id="capacityValidationMsg" class="text-warning small mt-1 d-none" role="status"></div>
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold small text-secondary">Ân hạn trễ (phút)</label>
-                                <input type="number" name="late_grace_minutes" class="form-control" min="0" max="60" value="{{ late_grace_minutes|default_if_none:5|default:5 }}" title="Quá số phút này sẽ đánh dấu đi trễ trong điểm danh" style="height: 42px; border-radius: 8px;">
-                            </div>
-
-                            <!-- Đơn vị tổ chức -->
-                            <div class="col-12">
-                                <label class="form-label fw-semibold small text-secondary">Đơn vị / Ban dự án</label>
-                                <input type="text" name="Company" class="form-control" placeholder="ví dụ: Nhóm Phát Triển Phần Cứng" value="{{ company|default:'' }}" style="height: 42px; border-radius: 8px;">
+                                <label for="bookingLateGrace" class="form-label fw-medium small text-secondary">Ân hạn trễ (phút)</label>
+                                <input type="number" id="bookingLateGrace" name="late_grace_minutes" class="form-control" min="0" max="60" value="{{ late_grace_minutes|default_if_none:5|default:5 }}" style="height: 42px;">
+                                <div class="form-text text-muted" style="font-size: 12px;">Quá số phút này sẽ đánh dấu đi trễ khi điểm danh.</div>
                             </div>
 
                             <!-- Nội dung chi tiết -->
                             <div class="col-12">
-                                <label class="form-label fw-semibold small text-secondary">Nội dung cuộc họp</label>
-                                <textarea name="Content" class="form-control" rows="2" placeholder="Tóm tắt mục tiêu phiên họp..." style="border-radius: 8px;">{{ content|default:'' }}</textarea>
+                                <label for="bookingContent" class="form-label fw-medium small text-secondary">Nội dung cuộc họp</label>
+                                <textarea id="bookingContent" name="Content" class="form-control" rows="2" placeholder="Tóm tắt mục tiêu phiên họp...">{{ content|default:'' }}</textarea>
                             </div>
                         </div>
 
                         <!-- Buttons -->
                         <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
-                            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary px-3" style="border-radius: 8px;">Hủy bỏ</a>
-                            <button type="submit" class="btn btn-primary px-4 fw-semibold" style="border-radius: 8px;">
+                            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Hủy bỏ</a>
+                            <button type="submit" id="bookingSubmitBtn" class="btn btn-primary fw-medium">
                                 Gửi yêu cầu đăng ký
                             </button>
                         </div>
@@ -94,30 +104,34 @@
 
                 <!-- CỘT PHẢI (5 CỘT): LIVE PREVIEW PHÒNG HỌP -->
                 <div class="col-lg-5">
-                    <div class="card-custom border-0 shadow-sm overflow-hidden sticky-lg-top" style="border-radius: 16px; top: 85px;">
+                    <div class="card-custom overflow-hidden sticky-lg-top" style="border-radius: 16px; top: 80px;">
                         <div class="position-relative bg-light" style="height: 200px; overflow: hidden;">
                             <img id="previewRoomImg" src="https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80"
-                                class="w-100 h-100" style="object-fit: cover;" alt="Preview phòng">
+                                class="w-100 h-100" style="object-fit: cover;" alt="Xem trước phòng họp">
                             <div class="position-absolute bottom-0 start-0 m-3">
-                                <span class="badge rounded-pill px-2.5 py-1 text-white shadow-sm" style="background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px); font-size: 0.74rem;">
+                                <span class="badge px-2 py-1 text-white font-mono" style="background: rgba(17, 24, 39, 0.85); font-size: 12px;">
                                     <span id="previewRoomCapacity">Chưa chọn phòng</span>
                                 </span>
                             </div>
                         </div>
 
                         <div class="p-4 bg-white">
-                            <h5 class="fw-bold text-dark mb-1" id="previewRoomName">Xem trước không gian</h5>
+                            <h2 class="fw-medium text-dark mb-1" id="previewRoomName" style="font-size: 18px;">Xem trước không gian</h2>
                             <div class="text-muted small mb-3" id="previewRoomLocation">Vị trí phòng họp sẽ hiển thị tại đây</div>
 
                             <p class="text-secondary small mb-3" id="previewRoomDesc" style="line-height: 1.5;">
                                 Chọn một phòng họp ở danh sách bên trái để xem hình ảnh thực tế và sức chứa tương ứng.
                             </p>
 
-                            <div class="p-3 bg-light rounded-3 small text-muted">
-                                <div class="fw-semibold text-dark mb-1">Quyền hạn Người chủ trì (Host):</div>
-                                <div>• Được mời đồng nghiệp và duyệt khách mời mở cửa.</div>
-                                <div>• Tự động bật/tắt thiết bị IoT theo số người trong phòng.</div>
+                            <div class="p-3 bg-light rounded border small text-muted mb-3">
+                                <div class="fw-medium text-dark mb-1">Quyền hạn người chủ trì</div>
+                                <div>Được mời đồng nghiệp và duyệt khách mời mở cửa.</div>
+                                <div>Tự động bật/tắt thiết bị IoT theo số người trong phòng.</div>
                             </div>
+
+                            <a href="{% url 'calendar_view' %}" class="btn btn-outline-secondary btn-sm w-100">
+                                Xem lịch họp chung toàn cơ quan
+                            </a>
                         </div>
                     </div>
                 </div>
@@ -129,13 +143,45 @@
 <script>
     (function() {
         function initCreateBooking() {
+            const form = document.getElementById('bookingCreateForm');
             const select = document.getElementById('hallSelect');
+            const startInput = document.getElementById('bookingStartAt');
+            const endInput = document.getElementById('bookingEndAt');
+            const attendeeInput = document.getElementById('bookingAttendee');
+            const timeMsg = document.getElementById('timeValidationMsg');
+            const capMsg = document.getElementById('capacityValidationMsg');
+            const submitBtn = document.getElementById('bookingSubmitBtn');
             const img = document.getElementById('previewRoomImg');
             const name = document.getElementById('previewRoomName');
             const loc = document.getElementById('previewRoomLocation');
             const cap = document.getElementById('previewRoomCapacity');
             const desc = document.getElementById('previewRoomDesc');
             if (!select) return;
+
+            function validateTimes() {
+                if (!startInput || !endInput || !timeMsg) return true;
+                if (startInput.value && endInput.value && endInput.value <= startInput.value) {
+                    timeMsg.classList.remove('d-none');
+                    endInput.classList.add('is-invalid');
+                    return false;
+                }
+                timeMsg.classList.add('d-none');
+                endInput.classList.remove('is-invalid');
+                return true;
+            }
+
+            function validateCapacity() {
+                if (!attendeeInput || !capMsg) return;
+                const opt = select.options[select.selectedIndex];
+                const maxCap = opt && opt.value ? parseInt(opt.getAttribute('data-capacity') || '0', 10) : 0;
+                const val = parseInt(attendeeInput.value || '0', 10);
+                if (maxCap > 0 && val > maxCap) {
+                    capMsg.textContent = 'Vượt quá sức chứa phòng (' + maxCap + ' chỗ).';
+                    capMsg.classList.remove('d-none');
+                } else {
+                    capMsg.classList.add('d-none');
+                }
+            }
 
             function updatePreview() {
                 const opt = select.options[select.selectedIndex];
@@ -149,10 +195,30 @@
                     cap.textContent = (opt.getAttribute('data-capacity') || '0') + ' chỗ ngồi';
                     desc.textContent = opt.getAttribute('data-desc') || 'Phòng họp thông minh tích hợp nhận diện khuôn mặt và điều khiển IoT.';
                 }
+                validateCapacity();
             }
 
             select.addEventListener('change', updatePreview);
+            if (startInput) startInput.addEventListener('change', validateTimes);
+            if (endInput) endInput.addEventListener('change', validateTimes);
+            if (attendeeInput) attendeeInput.addEventListener('input', validateCapacity);
+
+            if (form) {
+                form.addEventListener('submit', function(e) {
+                    if (!validateTimes()) {
+                        e.preventDefault();
+                        endInput.focus();
+                        return;
+                    }
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.textContent = 'Đang gửi yêu cầu...';
+                    }
+                });
+            }
+
             updatePreview();
+            validateTimes();
         }
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', initCreateBooking);

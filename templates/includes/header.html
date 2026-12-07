@@ -3,7 +3,7 @@
     <div class="d-flex align-items-center gap-2">
         {% if user.is_authenticated %}
         <!-- Nút mở drawer trên mobile (chỉ hiện trên màn hình nhỏ < 992px) -->
-        <button type="button" class="header-toggle-btn d-lg-none" id="sidebarMobileToggleBtn" title="Mở danh mục điều hướng">
+        <button type="button" class="header-toggle-btn d-lg-none" id="sidebarMobileToggleBtn" aria-label="Mở danh mục điều hướng" aria-expanded="false" aria-controls="appSidebar" title="Mở danh mục điều hướng">
             <i class="bi bi-list fs-5"></i>
         </button>
         {% endif %}

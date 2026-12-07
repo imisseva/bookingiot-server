@@ -63,9 +63,9 @@
                         </div>
                     </td>
                     <td class="text-end pe-4 nowrap">
-                        <form method="post" action="{% url 'admin_account_delete' acc.id %}" class="d-inline m-0" onsubmit="return confirm('Xóa tài khoản này khỏi hệ thống?')">
+                        <form method="post" action="{% url 'admin_account_delete' acc.id %}" class="d-inline m-0">
                             {% csrf_token %}
-                            <button type="submit" class="btn btn-outline-danger btn-sm" title="Xóa tài khoản">
+                            <button type="submit" class="btn btn-outline-danger btn-sm" title="Xóa tài khoản" data-confirm="Xóa tài khoản này khỏi hệ thống?">
                                 Xóa
                             </button>
                         </form>

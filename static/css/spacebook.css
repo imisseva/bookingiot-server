@@ -10,9 +10,9 @@
     /* Primary button hover */
     --sb-body: #4b5565;
     /* Secondary text */
-    --sb-muted: #6b7487;
-    /* Muted text & icons */
-    --sb-subtle: #6b7487;
+    --sb-muted: #525b6d;
+    /* Muted text & icons (WCAG AA >= 5.5:1 on #f5f7fa and #eceff4) */
+    --sb-subtle: #525b6d;
     /* Backward compatible muted token */
     --sb-border: rgba(17, 24, 39, 0.08);
     /* Hairline border (8% primary text) */
@@ -94,6 +94,12 @@ body {
     -webkit-font-smoothing: antialiased;
     font-size: 14px;
     line-height: 20px;
+    caret-color: var(--sb-accent);
+}
+
+::selection {
+    background-color: rgba(37, 99, 235, 0.16);
+    color: var(--sb-dark);
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -578,6 +584,17 @@ body.no-sidebar .app-content-wrapper {
 
     .app-content-inner {
         padding: 20px 16px;
+    }
+
+    /* Ensure >= 44px touch targets on mobile/tablet */
+    .btn,
+    .btn-sm,
+    .header-toggle-btn {
+        min-height: 44px;
+    }
+
+    .header-toggle-btn {
+        min-width: 44px;
     }
 }
 

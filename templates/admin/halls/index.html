@@ -90,9 +90,9 @@
                             <a href="{% url 'admin_hall_edit' hall.id %}" class="btn btn-outline-secondary btn-sm" title="Chỉnh sửa phòng">
                                 <i class="bi bi-pencil"></i>
                             </a>
-                            <form method="post" action="{% url 'admin_hall_delete' hall.id %}" class="d-inline m-0" onsubmit="return confirm('Bạn có chắc chắn muốn xóa phòng họp này?')">
+                            <form method="post" action="{% url 'admin_hall_delete' hall.id %}" class="d-inline m-0">
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-outline-danger btn-sm" title="Xóa">
+                                <button type="submit" class="btn btn-outline-danger btn-sm" title="Xóa" aria-label="Xóa phòng họp" data-confirm="Bạn có chắc chắn muốn xóa phòng họp này?">
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </form>

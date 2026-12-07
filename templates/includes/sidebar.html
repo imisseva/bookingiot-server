@@ -1,14 +1,14 @@
 {% if user.is_authenticated %}
 <!-- Collapsible Left Sidebar -->
 <aside class="app-sidebar" id="appSidebar">
-    <div class="app-sidebar-nav">
+    <nav class="app-sidebar-nav" aria-label="Điều hướng chính">
         {% if user.role == 'Admin' %}
         <!-- ============================================== -->
         <!-- NAVIGATION DÀNH RIÊNG CHO QUẢN TRỊ VIÊN       -->
         <!-- ============================================== -->
         <div class="sidebar-section-header">
             <span class="sidebar-section-title">Tổng quan</span>
-            <button type="button" class="sidebar-toggle-icon-btn sidebar-toggle-trigger" title="Thu gọn / Mở rộng Sidebar">
+            <button type="button" class="sidebar-toggle-icon-btn sidebar-toggle-trigger" aria-label="Thu gọn hoặc mở rộng thanh điều hướng" title="Thu gọn / Mở rộng Sidebar">
                 <i class="bi bi-layout-sidebar"></i>
             </button>
         </div>
@@ -63,7 +63,7 @@
         <!-- ============================================== -->
         <div class="sidebar-section-header">
             <span class="sidebar-section-title">Không gian làm việc</span>
-            <button type="button" class="sidebar-toggle-icon-btn sidebar-toggle-trigger" title="Thu gọn / Mở rộng Sidebar">
+            <button type="button" class="sidebar-toggle-icon-btn sidebar-toggle-trigger" aria-label="Thu gọn hoặc mở rộng thanh điều hướng" title="Thu gọn / Mở rộng Sidebar">
                 <i class="bi bi-layout-sidebar"></i>
             </button>
         </div>
@@ -97,7 +97,7 @@
             <span class="link-text">Face ID của tôi</span>
         </a>
         {% endif %}
-    </div>
+    </nav>
 </aside>
 
 <!-- Backdrop overlay for mobile screen drawer -->

@@ -118,7 +118,7 @@
                             <form method="post" action="{% url 'admin_booking_update_status' booking.id %}" class="d-inline m-0">
                                 {% csrf_token %}
                                 <input type="hidden" name="status" value="Từ Chối">
-                                <button type="submit" class="btn btn-sm {% if booking.status == 'Từ Chối' %}btn-danger{% else %}btn-outline-danger{% endif %}" title="Từ chối" onclick="return confirm('Từ chối yêu cầu này?')">
+                                <button type="submit" class="btn btn-sm {% if booking.status == 'Từ Chối' %}btn-danger{% else %}btn-outline-danger{% endif %}" title="Từ chối" data-confirm="Từ chối yêu cầu này?">
                                     Từ chối
                                 </button>
                             </form>

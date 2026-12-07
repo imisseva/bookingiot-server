@@ -44,6 +44,10 @@
         }
     </script>
 
+    <a href="#main-content" class="visually-hidden-focusable position-fixed top-0 start-0 m-2 btn btn-primary btn-sm" style="z-index: 2000;">
+        Bỏ qua đến nội dung chính
+    </a>
+
     <!-- Top Header Bar -->
     {% include 'includes/header.html' %}
 
@@ -53,7 +57,7 @@
 
         <!-- Content Area -->
         <div class="app-content-wrapper">
-            <main class="app-content-inner">
+            <main class="app-content-inner" id="main-content" tabindex="-1">
                 {% if messages %}
                 <div class="mb-4">
                     {% for message in messages %}
@@ -80,8 +84,70 @@
     <!-- Realtime Notification Toast Container -->
     <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1100; max-width: 420px; width: 100%;" id="toastContainer" data-turbo-permanent></div>
 
+    <!-- Shared Confirmation Modal -->
+    <div class="modal fade" id="sbConfirmModal" tabindex="-1" aria-labelledby="sbConfirmModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--sb-border);">
+                <div class="modal-header border-bottom-0 pb-1">
+                    <h2 class="modal-title fw-medium text-dark" id="sbConfirmModalTitle" style="font-size: 16px;">Xác nhận thao tác</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body py-2 text-secondary small" id="sbConfirmModalMessage">
+                    Bạn có chắc muốn thực hiện thao tác này?
+                </div>
+                <div class="modal-footer border-top-0 pt-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-danger btn-sm" id="sbConfirmModalOkBtn">Xác nhận</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" data-turbo-eval="false"></script>
+
+    <!-- Shared Confirm Handler for [data-confirm] -->
+    <script data-turbo-eval="false">
+        (function() {
+            if (window.__sbConfirmBound) return;
+            window.__sbConfirmBound = true;
+            var pendingConfirmTarget = null;
+            var bypassConfirm = false;
+
+            document.addEventListener('click', function(e) {
+                var trigger = e.target.closest('[data-confirm]');
+                if (!trigger || bypassConfirm) return;
+                e.preventDefault();
+                pendingConfirmTarget = trigger;
+                var msgEl = document.getElementById('sbConfirmModalMessage');
+                if (msgEl) msgEl.textContent = trigger.getAttribute('data-confirm') || 'Bạn có chắc muốn thực hiện thao tác này?';
+                var modalEl = document.getElementById('sbConfirmModal');
+                if (modalEl && window.bootstrap) {
+                    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                }
+            });
+
+            document.addEventListener('click', function(e) {
+                if (e.target && e.target.id === 'sbConfirmModalOkBtn' && pendingConfirmTarget) {
+                    var target = pendingConfirmTarget;
+                    pendingConfirmTarget = null;
+                    var modalEl = document.getElementById('sbConfirmModal');
+                    if (modalEl && window.bootstrap) {
+                        bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+                    }
+                    bypassConfirm = true;
+                    if (target.tagName === 'A' && target.href) {
+                        window.location.href = target.href;
+                    } else if (target.form) {
+                        target.form.submit();
+                    } else {
+                        target.click();
+                    }
+                    setTimeout(function() { bypassConfirm = false; }, 50);
+                }
+            });
+        })();
+    </script>
 
     <!-- Sidebar Collapsible Toggle Script -->
     <script data-turbo-eval="false">
