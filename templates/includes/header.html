@@ -25,16 +25,16 @@
         {% if user.is_authenticated %}
         <div class="user-pill">
             {% if user.avatar_url %}
-            <img src="{{ user.avatar_url }}" alt="Avatar" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;">
+            <img src="{{ user.avatar_url }}" alt="Avatar" style="width: 28px; height: 28px; border-radius: 6px; object-fit: cover;">
             {% else %}
             <div class="user-avatar-circle">
                 {{ user.fullname|default:user.username|slice:":1"|upper }}
             </div>
             {% endif %}
             <div class="d-none d-sm-flex flex-column text-start me-1">
-                <span class="fw-bold text-dark" style="font-size: 0.85rem; line-height: 1.2;">{{ user.fullname|default:user.username }}</span>
-                <div class="d-flex align-items-center gap-1.5" style="font-size: 0.72rem;">
-                    <span class="badge {% if user.role == 'Admin' %}bg-dark text-white{% else %}bg-secondary-subtle text-secondary border{% endif %} py-0 px-1" style="font-size: 0.68rem;">{{ user.role }}</span>
+                <span class="fw-medium text-dark" style="font-size: 13px; line-height: 16px;">{{ user.fullname|default:user.username }}</span>
+                <div class="d-flex align-items-center gap-1.5" style="font-size: 12px; line-height: 16px;">
+                    <span class="font-mono text-muted">{{ user.role }}</span>
                     {% if user.email %}
                     <span class="text-muted text-truncate" style="max-width: 140px;">{{ user.email }}</span>
                     {% endif %}
@@ -44,9 +44,9 @@
 
         <form method="post" action="{% url 'logout' %}" class="d-inline mb-0">
             {% csrf_token %}
-            <button type="submit" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" title="Đăng xuất khỏi hệ thống" style="padding: 0.45rem 0.75rem;">
+            <button type="submit" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1.5" title="Đăng xuất khỏi hệ thống">
                 <i class="bi bi-box-arrow-right"></i>
-                <span class="d-none d-md-inline" style="font-size: 0.82rem;">Đăng xuất</span>
+                <span class="d-none d-md-inline">Đăng xuất</span>
             </button>
         </form>
         {% else %}

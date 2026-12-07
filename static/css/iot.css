@@ -1,16 +1,16 @@
-/* IoT Refined Styles (Minimalist & Professional) */
+/* IoT Refined Styles */
 .device-tile {
-    background: #ffffff;
+    background: var(--sb-card-bg);
     border: 1px solid var(--sb-border);
     border-radius: var(--sb-radius);
-    padding: 1rem;
-    transition: all 0.15s ease;
+    padding: 16px;
+    transition: border-color 150ms var(--sb-ease), background-color 150ms var(--sb-ease);
     position: relative;
 }
 
 .device-tile.active {
     border-color: var(--sb-dark);
-    background: #ffffff;
+    background: var(--sb-card-bg);
     box-shadow: var(--sb-shadow-xs);
 }
 
@@ -21,9 +21,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.1rem;
-    margin-bottom: 0.65rem;
-    background: #f8fafc;
+    font-size: 16px;
+    margin-bottom: 12px;
+    background: var(--sb-raised);
     color: var(--sb-muted);
     border: 1px solid var(--sb-border);
 }
@@ -36,10 +36,10 @@
 
 /* Metric Stat Box */
 .metric-card {
-    background: #ffffff;
+    background: var(--sb-card-bg);
     border: 1px solid var(--sb-border);
     border-radius: var(--sb-radius);
-    padding: 1rem 1.15rem;
+    padding: 16px 20px;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -47,5 +47,5 @@
 
 .slider-custom {
     accent-color: var(--sb-dark);
-    height: 5px;
+    height: 4px;
 }

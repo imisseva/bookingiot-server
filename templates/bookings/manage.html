@@ -63,45 +63,45 @@
 <!-- Quick KPI Stats -->
 <div class="row g-2 g-md-3 mb-4">
     <div class="col-6 col-sm-4 col-md-2">
-        <div class="card-custom p-2.5 p-sm-3 text-center h-100">
-            <div class="text-muted small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Tổng mời</div>
-            <div class="fs-4 fw-bold text-dark mt-1">{{ stats.total_invited }}</div>
+        <div class="card-custom p-3 text-center h-100">
+            <div class="text-muted fw-medium" style="font-size: 12px;">Tổng mời</div>
+            <div class="fs-4 fw-medium tabular-nums text-dark mt-1">{{ stats.total_invited }}</div>
         </div>
     </div>
     <div class="col-6 col-sm-4 col-md-2">
-        <div class="card-custom p-2.5 p-sm-3 text-center h-100">
-            <div class="text-success small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Đã đồng ý</div>
-            <div class="fs-4 fw-bold text-success mt-1">{{ stats.accepted }}</div>
+        <div class="card-custom p-3 text-center h-100">
+            <div class="text-success fw-medium" style="font-size: 12px;">Đã đồng ý</div>
+            <div class="fs-4 fw-medium tabular-nums text-success mt-1">{{ stats.accepted }}</div>
         </div>
     </div>
     <div class="col-6 col-sm-4 col-md-2">
-        <div class="card-custom p-2.5 p-sm-3 text-center h-100">
-            <div class="text-warning small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Chờ phản hồi</div>
-            <div class="fs-4 fw-bold text-warning mt-1">{{ stats.pending }}</div>
+        <div class="card-custom p-3 text-center h-100">
+            <div class="text-warning fw-medium" style="font-size: 12px;">Chờ phản hồi</div>
+            <div class="fs-4 fw-medium tabular-nums text-warning mt-1">{{ stats.pending }}</div>
         </div>
     </div>
     <div class="col-6 col-sm-4 col-md-2">
-        <div class="card-custom p-2.5 p-sm-3 text-center h-100">
-            <div class="text-secondary small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Từ chối</div>
-            <div class="fs-4 fw-bold text-secondary mt-1">{{ stats.declined }}</div>
+        <div class="card-custom p-3 text-center h-100">
+            <div class="text-secondary fw-medium" style="font-size: 12px;">Từ chối</div>
+            <div class="fs-4 fw-medium tabular-nums text-secondary mt-1">{{ stats.declined }}</div>
         </div>
     </div>
     <div class="col-6 col-sm-4 col-md-2">
-        <div class="card-custom p-2.5 p-sm-3 text-center h-100">
-            <div class="text-dark small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Đã quét mặt</div>
-            <div class="fs-4 fw-bold text-dark mt-1">{{ stats.checked_in }}</div>
+        <div class="card-custom p-3 text-center h-100">
+            <div class="text-dark fw-medium" style="font-size: 12px;">Đã quét mặt</div>
+            <div class="fs-4 fw-medium tabular-nums text-dark mt-1">{{ stats.checked_in }}</div>
         </div>
     </div>
     <div class="col-6 col-sm-4 col-md-2">
         {% if stats.late_count > 0 %}
-        <div class="card-custom p-2.5 p-sm-3 text-center h-100 border-danger-subtle bg-danger-subtle bg-opacity-25">
-            <div class="text-danger small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Đi trễ</div>
-            <div class="fs-4 fw-bold text-danger mt-1">{{ stats.late_count }}</div>
+        <div class="card-custom p-3 text-center h-100 border-danger-subtle bg-danger-subtle bg-opacity-25">
+            <div class="text-danger fw-medium" style="font-size: 12px;">Đi trễ</div>
+            <div class="fs-4 fw-medium tabular-nums text-danger mt-1">{{ stats.late_count }}</div>
         </div>
         {% else %}
-        <div class="card-custom p-2.5 p-sm-3 text-center h-100">
-            <div class="text-danger small fw-semibold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.04em;">Đi trễ</div>
-            <div class="fs-4 fw-bold text-danger mt-1">{{ stats.late_count }}</div>
+        <div class="card-custom p-3 text-center h-100">
+            <div class="text-danger fw-medium" style="font-size: 12px;">Đi trễ</div>
+            <div class="fs-4 fw-medium tabular-nums text-danger mt-1">{{ stats.late_count }}</div>
         </div>
         {% endif %}
     </div>

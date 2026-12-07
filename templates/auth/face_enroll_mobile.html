@@ -30,7 +30,7 @@
             font-weight: 600;
             color: #64748b;
             cursor: pointer;
-            transition: all 0.15s ease;
+            transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
         }
         .step-pill.active {
             border-color: #2563eb;
@@ -83,13 +83,12 @@
             top: 12px;
             left: 12px;
             right: 12px;
-            background: rgba(15, 23, 42, 0.78);
+            background: rgba(17, 24, 39, 0.88);
             color: #ffffff;
-            border-radius: 12px;
+            border-radius: 8px;
             padding: 8px 12px;
-            font-size: 0.84rem;
+            font-size: 13px;
             text-align: center;
-            backdrop-filter: blur(4px);
             z-index: 3;
         }
         .thumb-card {
@@ -148,7 +147,7 @@
     {% elif completed %}
     <div class="card border-0 shadow-sm p-4 text-center rounded-4 mt-4">
         <div class="text-success fs-1 mb-2"><i class="bi bi-check-circle-fill"></i></div>
-        <h5 class="fw-bold text-success">Đã hoàn tất đăng ký Face ID!</h5>
+        <h5 class="fw-medium text-success">Đã hoàn tất đăng ký Face ID</h5>
         <p class="text-muted small mb-0">Hồ sơ khuôn mặt 3 góc của bạn đã được lưu. Bạn có thể quay lại màn hình máy tính.</p>
     </div>
     {% else %}
@@ -239,7 +238,7 @@
     <!-- Success Screen -->
     <div id="mobileSuccessCard" class="card border-0 shadow-sm p-4 text-center rounded-4 d-none mt-3">
         <div class="text-success fs-1 mb-2"><i class="bi bi-check-circle-fill"></i></div>
-        <h5 class="fw-bold text-success">Đăng ký Face ID thành công!</h5>
+        <h5 class="fw-medium text-success">Đăng ký Face ID thành công</h5>
         <p class="text-muted small mb-2" id="mobileSuccessDetail"></p>
         <div class="small text-secondary">Trang trên máy tính sẽ tự động cập nhật trong giây lát.</div>
     </div>

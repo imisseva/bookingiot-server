@@ -5,38 +5,29 @@
 {% block content %}
 <div class="row justify-content-center align-items-center my-auto py-3" style="min-height: 74vh;">
     <div class="col-xl-9 col-lg-10 col-12">
-        <div class="card-custom overflow-hidden shadow-lg border-0" style="border-radius: 20px;">
+        <div class="card-custom overflow-hidden" style="border-radius: 16px;">
             <div class="row g-0">
-                <!-- ========================================== -->
-                <!-- CỘT TRÁI: ẢNH PHÒNG HỌP HIỆN ĐẠI & SANG TRỌNG -->
-                <!-- ========================================== -->
+                <!-- Cột trái: Ảnh phòng họp -->
                 <div class="col-lg-5 d-none d-lg-flex flex-column justify-content-between p-5 text-white position-relative"
-                    style="background: linear-gradient(180deg, rgba(15, 23, 42, 0.25) 0%, rgba(15, 23, 42, 0.85) 100%), 
+                    style="background: linear-gradient(180deg, rgba(17, 24, 39, 0.28) 0%, rgba(17, 24, 39, 0.88) 100%),
                            url('https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1000&q=80') center/cover no-repeat;
                            min-height: 480px;">
                     
-                    <!-- Top Badge -->
                     <div class="position-relative z-1">
-                        <div class="d-inline-flex align-items-center px-3 py-1 rounded-pill"
-                            style="background: rgba(255, 255, 255, 0.18); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.25); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em;">
-                            SpaceBook IoT
-                        </div>
+                        <span class="font-mono text-white" style="font-size: 13px; opacity: 0.9;">SpaceBook IoT</span>
                     </div>
 
-                    <!-- Bottom Content (Rất ít chữ, thanh lịch) -->
                     <div class="position-relative z-1">
-                        <h2 class="fw-bold mb-2 text-white" style="letter-spacing: -0.03em; line-height: 1.25; font-size: 1.75rem;">
-                            Không gian họp thông minh.
+                        <h2 class="fw-medium mb-2 text-white" style="line-height: 1.2; font-size: 28px;">
+                            Không gian họp thông minh
                         </h2>
-                        <p class="text-white-50 small mb-4" style="line-height: 1.6;">
-                            Tự động hóa phòng họp & Xác thực khuôn mặt AI.
+                        <p class="mb-4" style="line-height: 1.5; font-size: 14px; color: rgba(255, 255, 255, 0.78);">
+                            Đặt phòng họp tự động và xác thực khuôn mặt tại cửa
                         </p>
 
-                        <!-- Glass mini pill -->
-                        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill"
-                            style="background: rgba(0, 0, 0, 0.35); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.15); font-size: 0.75rem;">
-                            <span class="status-pill-dot d-inline-block bg-success" style="width: 8px; height: 8px; border-radius: 50%;"></span>
-                            <span class="text-white opacity-90">Hệ thống sẵn sàng hoạt động</span>
+                        <div class="d-inline-flex align-items-center gap-2" style="font-size: 12px; color: rgba(255, 255, 255, 0.88);">
+                            <span class="status-pill-dot" style="background-color: #4cc38a;"></span>
+                            <span>Hệ thống sẵn sàng hoạt động</span>
                         </div>
                     </div>
                 </div>
@@ -47,8 +38,8 @@
                 <div class="col-lg-7 col-12 p-4 p-md-5 bg-white d-flex flex-column justify-content-center">
                     <div style="max-width: 360px; margin: 0 auto; width: 100%;">
                         <div class="mb-4">
-                            <h3 class="fw-bold text-dark mb-1" style="letter-spacing: -0.02em;">Đăng nhập</h3>
-                            <p class="text-muted small mb-0">Truy cập hệ thống quản lý phòng họp</p>
+                            <h3 class="fw-medium text-dark mb-1" style="font-size: 24px;">Đăng nhập</h3>
+                            <p class="text-muted mb-0" style="font-size: 13px;">Truy cập hệ thống quản lý phòng họp</p>
                         </div>
 
                         {% if invite_participant %}
@@ -70,24 +61,24 @@
                             <input type="hidden" name="switch_to" value="{{ switch_to }}">
                             {% endif %}
                             <div class="mb-3">
-                                <label class="form-label small fw-semibold text-secondary">Tên đăng nhập</label>
+                                <label class="form-label fw-medium text-secondary" style="font-size: 13px;">Tên đăng nhập</label>
                                 <input type="text" name="username" id="usernameInput" class="form-control"
                                     value="{{ prefill_username|default:'' }}"
-                                    placeholder="Tên đăng nhập" required style="border-radius: 10px; height: 44px;">
+                                    placeholder="Tên đăng nhập" required style="height: 44px;">
                             </div>
 
                             <div class="mb-3">
-                                <label class="form-label small fw-semibold text-secondary">Mật khẩu</label>
+                                <label class="form-label fw-medium text-secondary" style="font-size: 13px;">Mật khẩu</label>
                                 <div class="input-group">
                                     <input type="password" name="password" id="passwordInput" class="form-control"
-                                        placeholder="Mật khẩu" required style="border-radius: 10px 0 0 10px; height: 44px;">
-                                    <button type="button" class="btn btn-outline-secondary border" onclick="togglePasswordVisibility()" title="Ẩn/Hiện" style="border-radius: 0 10px 10px 0; border-color: #dee2e6;">
+                                        placeholder="Mật khẩu" required style="border-radius: 8px 0 0 8px; height: 44px;">
+                                    <button type="button" class="btn btn-outline-secondary border" onclick="togglePasswordVisibility()" title="Ẩn/Hiện" style="border-radius: 0 8px 8px 0; height: 44px;">
                                         <i class="bi bi-eye text-muted" id="togglePwdIcon"></i>
                                     </button>
                                 </div>
                             </div>
 
-                            <button type="submit" class="btn btn-primary w-100 fw-semibold mt-2" style="border-radius: 10px; height: 44px;">
+                            <button type="submit" class="btn btn-primary w-100 fw-medium mt-2" style="height: 44px;">
                                 Đăng nhập
                             </button>
                         </form>

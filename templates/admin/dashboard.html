@@ -7,7 +7,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
     <div>
         <div class="d-flex align-items-center gap-2">
-            <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">Tổng quan</h2>
+            <h2 class="fw-medium mb-0 text-dark" style="font-size: 28px; line-height: 1.15;">Tổng quan</h2>
         </div>
     </div>
     <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -75,10 +75,10 @@
         <div class="card-custom mb-4 overflow-hidden">
             <div class="p-3.5 bg-white border-bottom d-flex justify-content-between align-items-center">
                 <div>
-                    <h6 class="fw-bold mb-0 text-dark">Yêu cầu chờ duyệt</h6>
+                    <h6 class="fw-medium mb-0 text-dark">Yêu cầu chờ duyệt</h6>
                 </div>
                 {% if pending_bookings %}
-                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-1">
+                <span class="font-mono text-warning" style="font-size: 12px;">
                     {{ pending_bookings|length }} đơn chờ
                 </span>
                 {% endif %}

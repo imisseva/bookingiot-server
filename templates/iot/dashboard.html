@@ -5,11 +5,11 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
     <div>
-        <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">Giám Sát Hệ Thống IoT</h2>
-        <div class="text-muted small mt-1">Theo dõi thời gian thực phòng họp lắp đặt phần cứng Raspberry Pi &amp; ESP32</div>
+        <h2 class="fw-medium mb-0 text-dark" style="font-size: 28px; line-height: 1.15;">Giám sát hệ thống IoT</h2>
+        <div class="text-muted mt-1" style="font-size: 13px;">Theo dõi thời gian thực phòng họp lắp đặt phần cứng Raspberry Pi &amp; ESP32</div>
     </div>
-    <span class="badge bg-light text-secondary border py-1.5 px-2.5">
-        <i class="bi bi-broadcast text-primary me-1"></i>Đồng bộ Realtime
+    <span class="d-inline-flex align-items-center gap-2 font-mono text-muted" style="font-size: 12px;">
+        <span class="telemetry-live-dot"></span>Đồng bộ trực tiếp
     </span>
 </div>
 
@@ -28,9 +28,9 @@
                 </div>
                 <div class="d-flex gap-2 align-items-center">
                     {% if node.is_online and item.fire_detected %}
-                    <span id="ov-fire-pill-{{ hall.id }}" class="status-pill status-pill-danger"><span class="status-pill-dot"></span>CẢNH BÁO CHÁY</span>
+                    <span id="ov-fire-pill-{{ hall.id }}" class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Cảnh báo cháy</span>
                     {% else %}
-                    <span id="ov-fire-pill-{{ hall.id }}" class="status-pill status-pill-danger d-none"><span class="status-pill-dot"></span>CẢNH BÁO CHÁY</span>
+                    <span id="ov-fire-pill-{{ hall.id }}" class="status-pill status-pill-danger d-none"><span class="status-pill-dot"></span>Cảnh báo cháy</span>
                     {% endif %}
 
                     {% if not node.is_online %}
@@ -60,29 +60,29 @@
                         <div class="p-2.5 rounded bg-light-subtle border h-100">
                             <div class="text-muted small" style="font-size: 0.72rem;">Nhiệt độ</div>
                             {% if node.is_online and item.temperature is not None %}
-                            <div class="fs-5 fw-bold text-dark mt-0.5" id="ov-temp-{{ hall.id }}">{{ item.temperature|floatformat:1 }}°C</div>
+                            <div class="fs-5 fw-medium tabular-nums text-dark mt-1" id="ov-temp-{{ hall.id }}">{{ item.temperature|floatformat:1 }}°C</div>
                             {% else %}
-                            <div class="small fw-semibold text-muted mt-1" id="ov-temp-{{ hall.id }}">Không nhận được</div>
+                            <div class="small fw-medium text-muted mt-1" id="ov-temp-{{ hall.id }}">Không nhận được</div>
                             {% endif %}
                         </div>
                     </div>
                     <div class="col-4">
                         <div class="p-2.5 rounded bg-light-subtle border h-100">
-                            <div class="text-muted small" style="font-size: 0.72rem;">Độ ẩm</div>
+                            <div class="text-muted" style="font-size: 12px;">Độ ẩm</div>
                             {% if node.is_online and item.humidity is not None %}
-                            <div class="fs-5 fw-bold text-dark mt-0.5" id="ov-hum-{{ hall.id }}">{{ item.humidity|floatformat:0 }}%</div>
+                            <div class="fs-5 fw-medium tabular-nums text-dark mt-1" id="ov-hum-{{ hall.id }}">{{ item.humidity|floatformat:0 }}%</div>
                             {% else %}
-                            <div class="small fw-semibold text-muted mt-1" id="ov-hum-{{ hall.id }}">Không nhận được</div>
+                            <div class="small fw-medium text-muted mt-1" id="ov-hum-{{ hall.id }}">Không nhận được</div>
                             {% endif %}
                         </div>
                     </div>
                     <div class="col-4">
                         <div class="p-2.5 rounded bg-light-subtle border h-100">
-                            <div class="text-muted small" style="font-size: 0.72rem;">Hiện diện</div>
+                            <div class="text-muted" style="font-size: 12px;">Hiện diện</div>
                             {% if node.is_online %}
-                            <div class="fs-5 fw-bold text-dark mt-0.5" id="ov-occ-{{ hall.id }}">{{ hall.occupancy }}/{{ hall.capacity }}</div>
+                            <div class="fs-5 fw-medium tabular-nums text-dark mt-1" id="ov-occ-{{ hall.id }}">{{ hall.occupancy }}/{{ hall.capacity }}</div>
                             {% else %}
-                            <div class="small fw-semibold text-muted mt-1" id="ov-occ-{{ hall.id }}">Không nhận được</div>
+                            <div class="small fw-medium text-muted mt-1" id="ov-occ-{{ hall.id }}">Không nhận được</div>
                             {% endif %}
                         </div>
                     </div>
@@ -91,42 +91,42 @@
                 <!-- Thiết bị: Đèn PWM & Quạt DC PWM -->
                 <div class="d-flex flex-wrap gap-2 mb-3">
                     {% if not node.is_online %}
-                    <span id="ov-light-{{ hall.id }}" class="badge bg-light text-muted border px-2.5 py-1.5 rounded-pill" style="font-size: 0.75rem;">
+                    <span id="ov-light-{{ hall.id }}" class="badge bg-light text-muted border px-2 py-1 font-mono" style="font-size: 12px;">
                         Đèn PWM: Không nhận được
                     </span>
-                    <span id="ov-fan-{{ hall.id }}" class="badge bg-light text-muted border px-2.5 py-1.5 rounded-pill" style="font-size: 0.75rem;">
+                    <span id="ov-fan-{{ hall.id }}" class="badge bg-light text-muted border px-2 py-1 font-mono" style="font-size: 12px;">
                         Quạt DC: Không nhận được
                     </span>
-                    <span id="ov-safe-{{ hall.id }}" class="badge bg-light text-muted border px-2.5 py-1.5 rounded-pill" style="font-size: 0.75rem;">
+                    <span id="ov-safe-{{ hall.id }}" class="badge bg-light text-muted border px-2 py-1 font-mono" style="font-size: 12px;">
                         Cảm biến: Không nhận được
                     </span>
                     {% else %}
                         {% if item.light_level > 0 %}
-                        <span id="ov-light-{{ hall.id }}" class="badge bg-dark text-white px-2.5 py-1.5 rounded-pill" style="font-size: 0.75rem;">
+                        <span id="ov-light-{{ hall.id }}" class="badge bg-dark text-white px-2 py-1 font-mono" style="font-size: 12px;">
                             Đèn PWM: {{ item.light_level }}%
                         </span>
                         {% else %}
-                        <span id="ov-light-{{ hall.id }}" class="badge bg-light text-muted border px-2.5 py-1.5 rounded-pill" style="font-size: 0.75rem;">
+                        <span id="ov-light-{{ hall.id }}" class="badge bg-light text-muted border px-2 py-1 font-mono" style="font-size: 12px;">
                             Đèn PWM: 0%
                         </span>
                         {% endif %}
 
                         {% if item.fan_level > 0 %}
-                        <span id="ov-fan-{{ hall.id }}" class="badge bg-dark text-white px-2.5 py-1.5 rounded-pill" style="font-size: 0.75rem;">
+                        <span id="ov-fan-{{ hall.id }}" class="badge bg-dark text-white px-2 py-1 font-mono" style="font-size: 12px;">
                             Quạt DC: {{ item.fan_level }}%
                         </span>
                         {% else %}
-                        <span id="ov-fan-{{ hall.id }}" class="badge bg-light text-muted border px-2.5 py-1.5 rounded-pill" style="font-size: 0.75rem;">
+                        <span id="ov-fan-{{ hall.id }}" class="badge bg-light text-muted border px-2 py-1 font-mono" style="font-size: 12px;">
                             Quạt DC: 0%
                         </span>
                         {% endif %}
 
                         {% if item.fire_detected %}
-                        <span id="ov-safe-{{ hall.id }}" class="badge bg-danger text-white px-2.5 py-1.5 rounded-pill" style="font-size: 0.75rem;">
-                            BÁO CHÁY!
+                        <span id="ov-safe-{{ hall.id }}" class="badge bg-danger text-white px-2 py-1" style="font-size: 12px;">
+                            Báo cháy
                         </span>
                         {% else %}
-                        <span id="ov-safe-{{ hall.id }}" class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 rounded-pill" style="font-size: 0.75rem;">
+                        <span id="ov-safe-{{ hall.id }}" class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" style="font-size: 12px;">
                             An toàn
                         </span>
                         {% endif %}

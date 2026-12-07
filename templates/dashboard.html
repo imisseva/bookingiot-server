@@ -40,7 +40,7 @@
 <!-- Top Header & Actions -->
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3 pb-3 border-bottom">
     <div>
-        <h2 class="fw-bold mb-0 text-dark" style="font-size: 1.65rem; letter-spacing: -0.02em;">Không Gian Phòng Họp</h2>
+        <h2 class="fw-medium mb-0 text-dark" style="font-size: 28px; line-height: 1.15;">Không Gian Phòng Họp</h2>
     </div>
     <div class="d-flex align-items-center gap-2">
         <a href="{% url 'booking_create' %}" class="btn btn-primary btn-sm">
@@ -94,7 +94,7 @@
             <span class="d-none d-sm-inline">Bạn </span>Chủ trì ({{ my_bookings|length }})
         </button>
         <button class="nav-link" id="tab-invitations-btn" data-bs-toggle="pill" data-bs-target="#tab-invitations" type="button" role="tab">
-            Lời mời{% if my_invitations %} <span class="badge bg-dark text-white rounded-pill ms-1" style="font-size: 0.68rem;">{{ my_invitations|length }}</span>{% endif %}
+            Lời mời{% if my_invitations %} <span class="font-mono text-muted ms-1" style="font-size: 12px;">({{ my_invitations|length }})</span>{% endif %}
         </button>
         <button class="nav-link" id="tab-approved-btn" data-bs-toggle="pill" data-bs-target="#tab-approved" type="button" role="tab">
             Lịch chung ({{ approved_bookings|length }})
@@ -160,18 +160,19 @@
                         </div>
 
                         <!-- Trạm & Chế độ tự động -->
-                        <div class="d-flex align-items-center gap-2 py-1.5 mb-2 border-top border-bottom small text-muted" style="font-size: 0.74rem;">
-                            <div>
+                        <div class="d-flex align-items-center gap-2 py-1.5 mb-2 border-top border-bottom text-muted" style="font-size: 12px;">
+                            <div class="d-flex align-items-center gap-1.5">
                                 {% if hall.node %}
-                                <span>Trạm: <strong class="text-dark">{{ hall.node.effective_device_id }}</strong></span>
-                                <span class="ms-1 {% if hall.node.is_online %}text-success{% else %}text-muted{% endif %}">
-                                    ● {% if hall.node.is_online %}Online{% else %}Offline{% endif %}
+                                <span>Trạm <code class="text-dark">{{ hall.node.effective_device_id }}</code></span>
+                                <span class="d-inline-flex align-items-center gap-1 {% if hall.node.is_online %}text-success{% else %}text-muted{% endif %}">
+                                    <span class="status-pill-dot {% if hall.node.is_online %}bg-success{% else %}bg-secondary{% endif %}"></span>
+                                    {% if hall.node.is_online %}Online{% else %}Offline{% endif %}
                                 </span>
                                 {% else %}
                                 <span>Chưa gắn trạm</span>
                                 {% endif %}
                             </div>
-                            <span>•</span>
+                            <span>·</span>
                             <div>
                                 {% if hall.auto_mode %}
                                 <span class="text-dark fw-medium">Auto IoT</span>

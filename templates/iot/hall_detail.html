@@ -66,7 +66,7 @@
 <div class="row g-4 mb-4">
     <div class="col-lg-7">
         <div class="card-custom p-4 h-100">
-            <h6 class="fw-bold text-dark text-uppercase small tracking-wide mb-3">Thông tin không gian &amp; Trang bị</h6>
+            <h6 class="fw-medium text-dark mb-3" style="font-size: 14px;">Thông tin không gian &amp; Trang bị</h6>
             <p class="text-secondary small mb-4" style="line-height: 1.7;">
                 {{ hall.description|default:"Phòng họp tiêu chuẩn tích hợp hệ thống trình chiếu và âm thanh hội nghị." }}
             </p>
@@ -91,7 +91,7 @@
                     </div>
                 </div>
                 {% empty %}
-                <div class="col-12 text-muted small fst-italic">
+                <div class="col-12 text-muted small">
                     Chưa có thiết bị văn phòng nào được gán cho phòng họp này.
                 </div>
                 {% endfor %}
@@ -101,7 +101,7 @@
 
     <div class="col-lg-5">
         <div class="card-custom p-4 h-100">
-            <h6 class="fw-bold text-dark text-uppercase small tracking-wide mb-3">Lịch họp đã duyệt tại phòng</h6>
+            <h6 class="fw-medium text-dark mb-3" style="font-size: 14px;">Lịch họp đã duyệt tại phòng</h6>
             <div class="table-responsive">
                 <table class="table table-custom align-middle small mb-0">
                     <thead>
