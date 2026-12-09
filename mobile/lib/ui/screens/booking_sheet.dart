@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_theme.dart';
@@ -63,14 +64,58 @@ class _BookingBottomSheetState extends State<BookingBottomSheet> {
   String _availabilityMessage = 'Đang kiểm tra lịch…';
   int _lookupVersion = 0;
 
+  static const _opening = 7 * 60;
+  static const _closing = 22 * 60;
+
+  int _minutes(TimeOfDay time) => time.hour * 60 + time.minute;
+  TimeOfDay _time(int minutes) =>
+      TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
+
+  int _firstStart(DateTime day, DateTime now) {
+    final cutoff = now.add(const Duration(minutes: 30));
+    final delta = cutoff.difference(DateUtils.dateOnly(day)).inMicroseconds;
+    return (delta / (Duration.microsecondsPerSecond * 60)).ceil().clamp(
+      _opening,
+      _closing,
+    );
+  }
+
+  DateTime _firstDay(DateTime now) => _firstStart(now, now) < _closing
+      ? DateUtils.dateOnly(now)
+      : DateTime(now.year, now.month, now.day + 1);
+
+  String? _timeError() {
+    final start = _minutes(_startTime);
+    final end = _minutes(_endTime);
+    if (start < _opening || end > _closing) {
+      return 'Vui lòng chọn giờ họp trong khoảng 07:00–22:00.';
+    }
+    if (start < _firstStart(_selectedDate, DateTime.now())) {
+      return 'Giờ bắt đầu phải cách hiện tại ít nhất 30 phút.';
+    }
+    if (end <= start) return 'Giờ kết thúc phải sau giờ bắt đầu.';
+    return null;
+  }
+
+  void _syncTimes(int start, int end) {
+    _startTime = _time(start);
+    _endTime = _time(
+      end <= start
+          ? (start + 60).clamp(start + 1, _closing)
+          : end.clamp(start + 1, _closing),
+    );
+    _startTimeController.text = _formatTimeOfDay(_startTime);
+    _endTimeController.text = _formatTimeOfDay(_endTime);
+  }
+
   Future<void> _checkAvailability() async {
     final version = ++_lookupVersion;
     final date = DateFormat('yyyy-MM-dd').format(_selectedDate);
-    if (_endTime.hour * 60 + _endTime.minute <=
-        _startTime.hour * 60 + _startTime.minute) {
+    final error = _timeError();
+    if (error != null) {
       setState(() {
         _availability = 'invalid';
-        _availabilityMessage = 'Giờ kết thúc phải sau giờ bắt đầu.';
+        _availabilityMessage = error;
       });
       return;
     }
@@ -115,10 +160,10 @@ class _BookingBottomSheetState extends State<BookingBottomSheet> {
     _contentController = TextEditingController();
 
     final now = DateTime.now();
-    _selectedDate = DateTime(now.year, now.month, now.day);
-    final nextHour = (now.hour + 1) % 24;
-    _startTime = TimeOfDay(hour: nextHour, minute: 0);
-    _endTime = TimeOfDay(hour: (nextHour + 1) % 24, minute: 0);
+    _selectedDate = _firstDay(now);
+    final first = _firstStart(_selectedDate, now);
+    _startTime = _time(first);
+    _endTime = _time((first + 60).clamp(first + 1, _closing));
 
     final draft = widget.draft;
     if (draft != null) {
@@ -201,11 +246,7 @@ class _BookingBottomSheetState extends State<BookingBottomSheet> {
   Future<void> _pickDate() async {
     FocusScope.of(context).unfocus();
     final now = DateTime.now();
-    final firstDate = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).subtract(const Duration(days: 1));
+    final firstDate = _firstDay(now);
     final lastDate = DateTime(now.year + 2, 12, 31);
     final safeInitialDate = _selectedDate.isBefore(firstDate)
         ? firstDate
@@ -223,7 +264,15 @@ class _BookingBottomSheetState extends State<BookingBottomSheet> {
 
     if (picked != null && mounted) {
       setState(() {
-        _selectedDate = picked;
+        final now = DateTime.now();
+        _selectedDate = picked.isBefore(_firstDay(now))
+            ? _firstDay(now)
+            : picked;
+        final first = _firstStart(_selectedDate, now);
+        _syncTimes(
+          _minutes(_startTime).clamp(first, _closing - 1),
+          _minutes(_endTime),
+        );
         _dateController.text = _dateDisplayFormat.format(_selectedDate);
       });
       _checkAvailability();
@@ -232,46 +281,102 @@ class _BookingBottomSheetState extends State<BookingBottomSheet> {
 
   Future<void> _pickTime(bool isStart) async {
     FocusScope.of(context).unfocus();
-    final initial = isStart ? _startTime : _endTime;
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: initial,
-      helpText: isStart ? 'Chọn giờ bắt đầu' : 'Chọn giờ kết thúc',
-      cancelText: 'Hủy',
-      confirmText: 'Xác nhận',
-      builder: (context, child) {
-        return Localizations.override(
-          context: context,
-          locale: const Locale('en', 'US'),
-          child: MediaQuery(
-            data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: false),
-            child: child!,
+    final first = _firstStart(_selectedDate, DateTime.now());
+    if (first >= _closing) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Ngày này đã hết giờ đặt phòng. Vui lòng chọn ngày khác.',
           ),
-        );
-      },
-    );
-
-    if (picked != null && mounted) {
-      setState(() {
-        if (isStart) {
-          _startTime = picked;
-          _startTimeController.text = _formatTimeOfDay(_startTime);
-          final startM = _startTime.hour * 60 + _startTime.minute;
-          final endM = _endTime.hour * 60 + _endTime.minute;
-          if (endM <= startM) {
-            _endTime = TimeOfDay(
-              hour: (_startTime.hour + 1) % 24,
-              minute: _startTime.minute,
-            );
-            _endTimeController.text = _formatTimeOfDay(_endTime);
-          }
-        } else {
-          _endTime = picked;
-          _endTimeController.text = _formatTimeOfDay(_endTime);
-        }
-      });
-      _checkAvailability();
+        ),
+      );
+      return;
     }
+    final start = _minutes(_startTime);
+    if (!isStart && (start < first || start >= _closing)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng chọn lại giờ bắt đầu.')),
+      );
+      return;
+    }
+    final min = isStart ? first : start + 1;
+    final max = isStart ? _closing - 1 : _closing;
+    var selected = _minutes(isStart ? _startTime : _endTime).clamp(min, max);
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      builder: (sheet) => StatefulBuilder(
+        builder: (context, update) {
+          final hour = selected ~/ 60;
+          final minute = selected % 60;
+          final firstMinute = hour == min ~/ 60 ? min % 60 : 0;
+          final lastMinute = hour == max ~/ 60 ? max % 60 : 59;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isStart ? 'Chọn giờ bắt đầu' : 'Chọn giờ kết thúc',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _BookingWheel(
+                        label: 'Giờ',
+                        first: min ~/ 60,
+                        last: max ~/ 60,
+                        value: hour,
+                        onChanged: (value) => update(() {
+                          selected = (value * 60 + minute).clamp(min, max);
+                        }),
+                      ),
+                      const Text(':', style: TextStyle(fontSize: 32)),
+                      _BookingWheel(
+                        key: ValueKey(hour),
+                        label: 'Phút',
+                        first: firstMinute,
+                        last: lastMinute,
+                        value: minute,
+                        onChanged: (value) =>
+                            update(() => selected = hour * 60 + value),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () => Navigator.pop(sheet),
+                          child: const Text('Hủy'),
+                        ),
+                      ),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () => Navigator.pop(sheet, selected),
+                          child: const Text('Xong'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (!mounted || picked == null) return;
+    setState(
+      () => _syncTimes(
+        isStart ? picked : start,
+        isStart ? _minutes(_endTime) : picked,
+      ),
+    );
+    _checkAvailability();
   }
 
   Widget _roomOptions() => Padding(
@@ -357,10 +462,8 @@ class _BookingBottomSheetState extends State<BookingBottomSheet> {
       _endTime.minute,
     );
 
-    if (endDt.isBefore(startDt) || endDt.isAtSameMomentAs(startDt)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Giờ kết thúc phải sau giờ bắt đầu.')),
-      );
+    if (_timeError() != null) {
+      await _checkAvailability();
       return;
     }
 
@@ -968,4 +1071,72 @@ class _BookingBottomSheetState extends State<BookingBottomSheet> {
       ),
     );
   }
+}
+
+class _BookingWheel extends StatefulWidget {
+  const _BookingWheel({
+    super.key,
+    required this.label,
+    required this.first,
+    required this.last,
+    required this.value,
+    required this.onChanged,
+  });
+  final String label;
+  final int first, last, value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<_BookingWheel> createState() => _BookingWheelState();
+}
+
+class _BookingWheelState extends State<_BookingWheel> {
+  late final controller = FixedExtentScrollController(
+    initialItem: widget.value - widget.first,
+  );
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: widget.label,
+    child: SizedBox(
+      width: 90,
+      height: 156,
+      child: ListWheelScrollView.useDelegate(
+        controller: controller,
+        itemExtent: 52,
+        perspective: 0.003,
+        diameterRatio: 1.5,
+        physics: const FixedExtentScrollPhysics(),
+        useMagnifier: true,
+        magnification: 1.15,
+        overAndUnderCenterOpacity: 0.35,
+        onSelectedItemChanged: (index) {
+          HapticFeedback.selectionClick();
+          widget.onChanged(widget.first + index);
+        },
+        childDelegate: ListWheelChildBuilderDelegate(
+          childCount: widget.last - widget.first + 1,
+          builder: (_, index) {
+            final value = widget.first + index;
+            final selected = value == widget.value;
+            return Center(
+              child: Text(
+                value.toString().padLeft(2, '0'),
+                style: TextStyle(
+                  fontSize: selected ? 36 : 22,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ),
+  );
 }
