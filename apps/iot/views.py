@@ -105,7 +105,7 @@ def _get_user_hall_control_context(user, hall):
         hall=hall,
         user=user,
         status='Duyệt',
-        start_at__lte=now + timedelta(minutes=30),
+        start_at__lte=now + timedelta(minutes=15),
         end_at__gte=now,
     ).order_by('start_at').first()
 
@@ -113,7 +113,7 @@ def _get_user_hall_control_context(user, hall):
         hall=hall,
         user=user,
         status='Duyệt',
-        start_at__gt=now + timedelta(minutes=30),
+        start_at__gt=now + timedelta(minutes=15),
     ).order_by('start_at').first()
 
     can_control = (user.role == 'Admin') or (active_host_booking is not None)
@@ -137,7 +137,7 @@ def _find_active_booking_for_hall(hall):
     active = Booking.objects.filter(
         hall=hall,
         status='Duyệt',
-        start_at__lte=now + timedelta(minutes=30),
+        start_at__lte=now + timedelta(minutes=15),
         end_at__gte=now,
     ).order_by('start_at').first()
 
@@ -831,11 +831,11 @@ def iot_dashboard_overview(request):
 
         h_bookings = bookings_by_hall.get(h.id, [])
         active_host_booking = next(
-            (b for b in h_bookings if b.user_id == request.user.id and b.start_at <= now + timedelta(minutes=30) and b.end_at >= now),
+            (b for b in h_bookings if b.user_id == request.user.id and b.start_at <= now + timedelta(minutes=15) and b.end_at >= now),
             None,
         )
         active_booking = active_host_booking or next(
-            (b for b in h_bookings if b.start_at <= now + timedelta(minutes=30) and b.end_at >= now),
+            (b for b in h_bookings if b.start_at <= now + timedelta(minutes=15) and b.end_at >= now),
             None,
         ) or (h_bookings[0] if h_bookings else None)
         can_control = is_admin or (active_host_booking is not None)
@@ -878,22 +878,22 @@ def iot_hall_detail(request, hall_id):
         .order_by('start_at')
     )
     active_host_booking = next(
-        (b for b in active_window_bookings if b.user_id == request.user.id and b.start_at <= now + timedelta(minutes=30) and b.end_at >= now),
+        (b for b in active_window_bookings if b.user_id == request.user.id and b.start_at <= now + timedelta(minutes=15) and b.end_at >= now),
         None,
     )
     upcoming_host_booking = next(
-        (b for b in active_window_bookings if b.user_id == request.user.id and b.start_at > now + timedelta(minutes=30)),
+        (b for b in active_window_bookings if b.user_id == request.user.id and b.start_at > now + timedelta(minutes=15)),
         None,
     )
     can_control = has_iot and ((request.user.role == 'Admin') or (active_host_booking is not None))
     active_booking = active_host_booking or next(
-        (b for b in active_window_bookings if b.start_at <= now + timedelta(minutes=30) and b.end_at >= now),
+        (b for b in active_window_bookings if b.start_at <= now + timedelta(minutes=15) and b.end_at >= now),
         None,
     ) or (active_window_bookings[0] if active_window_bookings else None)
 
     unlock_time = None
     if has_iot and upcoming_host_booking:
-        unlock_time = upcoming_host_booking.start_at - timedelta(minutes=30)
+        unlock_time = upcoming_host_booking.start_at - timedelta(minutes=15)
 
     is_json = request.headers.get('Accept') == 'application/json' or request.GET.get('format') == 'json'
 
@@ -974,7 +974,7 @@ def iot_hall_detail(request, hall_id):
         recent_alerts = list(
             IoTAlert.objects.filter(
                 hall=hall,
-                detected_at__gte=active_host_booking.start_at - timedelta(minutes=30),
+                detected_at__gte=active_host_booking.start_at - timedelta(minutes=15),
                 detected_at__lte=active_host_booking.end_at,
             ).order_by('-detected_at')[:6]
         )

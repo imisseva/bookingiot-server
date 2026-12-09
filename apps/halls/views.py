@@ -22,7 +22,7 @@ def halls_list_view(request):
         Booking.objects.filter(
             user=request.user,
             status='Duyệt',
-            start_at__lte=now + timedelta(minutes=30),
+            start_at__lte=now + timedelta(minutes=15),
             end_at__gte=now,
         )
         .order_by('start_at')

@@ -6,9 +6,15 @@ from apps.notifications.services import push_websocket_group
 from .models import Booking
 
 
+BOOKING_BUFFER_MINUTES = 30
+
+
 def overlapping_bookings(hall_id, start, end, exclude_id=None):
+    buffer_td = timedelta(minutes=BOOKING_BUFFER_MINUTES)
     return Booking.objects.filter(
-        hall_id=hall_id, start_at__lt=end, end_at__gt=start,
+        hall_id=hall_id,
+        start_at__lt=end + buffer_td,
+        end_at__gt=start - buffer_td,
         status__in=['Duyệt', 'Chưa Duyệt'],
     ).exclude(pk=exclude_id).order_by('start_at', 'pk')
 
@@ -17,14 +23,18 @@ def slot_availability(hall_id, start, end, exclude_id=None):
     rows = list(overlapping_bookings(hall_id, start, end, exclude_id).values('status', 'start_at', 'end_at'))
     approved = [row for row in rows if row['status'] == 'Duyệt']
     state = 'booked' if approved else 'pending_overlap' if rows else 'available'
+    buffer_td = timedelta(minutes=BOOKING_BUFFER_MINUTES)
     ranges = [
-        f"{timezone.localtime(r['start_at']):%d/%m %H:%M}–{timezone.localtime(r['end_at']):%d/%m %H:%M}"
+        (
+            f"{timezone.localtime(r['start_at']):%d/%m %H:%M}–{timezone.localtime(r['end_at']):%H:%M} "
+            f"(trống lại từ {timezone.localtime(r['end_at'] + buffer_td):%H:%M}, +30p)"
+        )
         for r in approved or rows
     ]
     message = {
         'available': 'Khung giờ còn trống',
-        'pending_overlap': 'Có yêu cầu khác đang chờ. Bạn vẫn có thể đăng ký.',
-        'booked': 'Phòng đã được đặt',
+        'pending_overlap': 'Có yêu cầu khác đang chờ (tính cả 30p sau khi kết thúc). Bạn vẫn có thể đăng ký.',
+        'booked': 'Phòng đã được đặt (cần cách giờ kết thúc cuộc họp trước 30 phút)',
     }[state]
     return {'state': state, 'ranges': ranges, 'message': ' · '.join([message, *ranges])}
 
@@ -150,10 +160,11 @@ def recalculate_all_conflicts(hall_ids=None):
                 booking.save(update_fields=['conflict'])
             continue
 
+        buffer_td = timedelta(minutes=BOOKING_BUFFER_MINUTES)
         has_conflict = Booking.objects.filter(
             hall_id=booking.hall_id,
-            start_at__lt=booking.end_at,
-            end_at__gt=booking.start_at,
+            start_at__lt=booking.end_at + buffer_td,
+            end_at__gt=booking.start_at - buffer_td,
         ).exclude(id=booking.id).exclude(status__in=['Từ Chối', 'Đã Hủy']).exists()
 
         if booking.conflict != has_conflict:

@@ -35,7 +35,7 @@ def get_active_or_upcoming_meeting(user_id: int, hall_id: int | None = None) -> 
         }
 
     is_running = booking.start_at <= now <= booking.end_at
-    can_start_early = (booking.start_at - timedelta(minutes=30)) <= now < booking.start_at
+    can_start_early = (booking.start_at - timedelta(minutes=15)) <= now < booking.start_at
     return {
         'ok': True,
         'found': True,

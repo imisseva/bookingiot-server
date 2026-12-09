@@ -88,17 +88,20 @@ def my_bookings_view(request):
     for b in my_bookings:
         b.has_approved_conflict = False
     if pending_ids:
+        buffer_td = timedelta(minutes=30)
         approved_ranges = list(
             Booking.objects.filter(
                 hall_id__in={b.hall_id for b in pending_ids},
                 status='Duyệt',
-                start_at__lt=max(b.end_at for b in pending_ids),
-                end_at__gt=min(b.start_at for b in pending_ids),
+                start_at__lt=max(b.end_at for b in pending_ids) + buffer_td,
+                end_at__gt=min(b.start_at for b in pending_ids) - buffer_td,
             ).values('hall_id', 'start_at', 'end_at')
         )
         for b in pending_ids:
             b.has_approved_conflict = any(
-                a['hall_id'] == b.hall_id and a['start_at'] < b.end_at and a['end_at'] > b.start_at
+                a['hall_id'] == b.hall_id
+                and a['start_at'] < b.end_at + buffer_td
+                and a['end_at'] > b.start_at - buffer_td
                 for a in approved_ranges
             )
 
@@ -184,11 +187,12 @@ def _load_admin_conflicts(rows):
     active = [row for row in rows if row.status in ('Chưa Duyệt', 'Duyệt')]
     if not active:
         return
+    buffer_td = timedelta(minutes=30)
     candidates = Booking.objects.filter(
         hall_id__in={row.hall_id for row in active},
         status__in=['Chưa Duyệt', 'Duyệt'],
-        start_at__lt=max(row.end_at for row in active),
-        end_at__gt=min(row.start_at for row in active),
+        start_at__lt=max(row.end_at for row in active) + buffer_td,
+        end_at__gt=min(row.start_at for row in active) - buffer_td,
     ).only('title', 'hall_id', 'status', 'start_at', 'end_at').order_by('start_at', 'pk')
     by_hall = {}
     for candidate in candidates:
@@ -197,9 +201,9 @@ def _load_admin_conflicts(rows):
         row.approved_overlaps = []
         row.waiting_overlaps = 0
         for other in by_hall.get(row.hall_id, []):
-            if other.start_at >= row.end_at:
+            if other.start_at >= row.end_at + buffer_td:
                 break
-            if other.pk == row.pk or other.end_at <= row.start_at:
+            if other.pk == row.pk or other.end_at <= row.start_at - buffer_td:
                 continue
             if other.status == 'Duyệt':
                 row.approved_overlaps.append(other)
@@ -512,19 +516,21 @@ def admin_booking_update_status(request, booking_id):
 
         if new_status in ['Duyệt', 'Chưa Duyệt', 'Từ Chối', 'Đã Hủy']:
             if new_status == 'Duyệt':
-                # Chặn tuyệt đối nếu đã có cuộc họp khác được Duyệt tại cùng phòng và trùng khung giờ
+                # Chặn tuyệt đối nếu đã có cuộc họp khác được Duyệt tại cùng phòng và trùng khung giờ (kể cả +30p sau kết thúc)
+                buffer_td = timedelta(minutes=30)
                 conflicting_approved = Booking.objects.filter(
                     hall_id=booking.hall_id,
                     status='Duyệt',
-                    start_at__lt=booking.end_at,
-                    end_at__gt=booking.start_at,
+                    start_at__lt=booking.end_at + buffer_td,
+                    end_at__gt=booking.start_at - buffer_td,
                 ).exclude(id=booking.id).first()
 
                 if conflicting_approved:
+                    effective_end = conflicting_approved.end_at + buffer_td
                     err_msg = (
                         f"Không thể duyệt! Phòng họp '{booking.hall.name}' đã có cuộc họp "
                         f"'{conflicting_approved.title}' ({timezone.localtime(conflicting_approved.start_at).strftime('%H:%M %d/%m')} - "
-                        f"{timezone.localtime(conflicting_approved.end_at).strftime('%H:%M %d/%m')}) được duyệt trong khung giờ này."
+                        f"{timezone.localtime(conflicting_approved.end_at).strftime('%H:%M %d/%m')}, trống lại từ {timezone.localtime(effective_end).strftime('%H:%M')} +30p) được duyệt trong khung giờ này."
                     )
                     if (
                         request.headers.get('Accept') == 'application/json'

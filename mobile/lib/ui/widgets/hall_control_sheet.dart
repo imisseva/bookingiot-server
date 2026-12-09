@@ -402,7 +402,7 @@ class _HallControlSheetState extends State<HallControlSheet> {
                                     const SizedBox(height: 2),
                                     Text(
                                       _permissionError ??
-                                          'Chỉ Người chủ trì cuộc họp (trong khung giờ, sớm tối đa 30 phút) hoặc Admin mới được phép điều khiển phần cứng IoT.',
+                                          'Chỉ Người chủ trì cuộc họp (trong khung giờ, sớm tối đa 15 phút) hoặc Admin mới được phép điều khiển phần cứng IoT.',
                                       style: const TextStyle(fontSize: 11, color: AppColors.textMain),
                                     ),
                                   ],

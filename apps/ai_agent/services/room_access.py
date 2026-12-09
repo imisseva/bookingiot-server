@@ -16,6 +16,6 @@ def can_use_agent_in_hall(user, hall_id: int) -> bool:
         Q(user=user) | Q(participants__user=user, participants__invite_status='ACCEPTED'),
         hall_id=hall_id,
         status='Duyệt',
-        start_at__lte=now + timedelta(minutes=30),
+        start_at__lte=now + timedelta(minutes=15),
         end_at__gte=now,
     ).exists()

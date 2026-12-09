@@ -340,7 +340,7 @@ def _find_active_booking_for_automation(hall, now=None):
     active = Booking.objects.filter(
         hall=hall,
         status='Duyệt',
-        start_at__lte=now + timedelta(minutes=30),
+        start_at__lte=now + timedelta(minutes=15),
         end_at__gte=now,
     ).order_by('start_at').first()
     if active:
@@ -454,7 +454,7 @@ def handle_person_exited(hall, source='infrared_sequence_confirmed', occurred_at
         active_bookings = Booking.objects.filter(
             hall=hall,
             status='Duyệt',
-            start_at__lte=now + timedelta(minutes=30),
+            start_at__lte=now + timedelta(minutes=15),
             end_at__gte=now - timedelta(hours=2),
         )
         for b in active_bookings:

@@ -51,8 +51,8 @@ def mobile_data_view(request):
     }
 
     # 2. ACTIVE CONTROL & ACTIVE MEETING
-    # Khung điều khiển: bắt đầu trước 30 phút và chưa kết thúc
-    control_window_start = now + timedelta(minutes=30)
+    # Khung điều khiển: bắt đầu trước 15 phút và chưa kết thúc
+    control_window_start = now + timedelta(minutes=15)
 
     # Cuộc họp mà người dùng làm chủ trì (Host) đã được duyệt và đang trong khung giờ
     active_host_bookings = list(
@@ -172,20 +172,24 @@ def mobile_data_view(request):
     pending_list = [b for b in my_bookings_qs if b.status == 'Chưa Duyệt']
     approved_ranges = []
     if pending_list:
+        buffer_td = timedelta(minutes=30)
         approved_ranges = list(
             Booking.objects.filter(
                 hall_id__in={b.hall_id for b in pending_list},
                 status='Duyệt',
-                start_at__lt=max(b.end_at for b in pending_list),
-                end_at__gt=min(b.start_at for b in pending_list),
+                start_at__lt=max(b.end_at for b in pending_list) + buffer_td,
+                end_at__gt=min(b.start_at for b in pending_list) - buffer_td,
             ).values('hall_id', 'start_at', 'end_at')
         )
     my_bookings_data = []
     for b in my_bookings_qs:
+        buffer_td = timedelta(minutes=30)
         has_approved_conflict = (
             b.status == 'Chưa Duyệt'
             and any(
-                a['hall_id'] == b.hall_id and a['start_at'] < b.end_at and a['end_at'] > b.start_at
+                a['hall_id'] == b.hall_id
+                and a['start_at'] < b.end_at + buffer_td
+                and a['end_at'] > b.start_at - buffer_td
                 for a in approved_ranges
             )
         )

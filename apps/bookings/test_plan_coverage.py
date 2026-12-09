@@ -41,9 +41,17 @@ class BookingsUnitAndIntegrationTests(TestCase):
         )
         self.assertEqual(slot_availability(self.hall1.id, s, e)['state'], 'pending_overlap')
 
-        # U-BK-04: adjacent boundary end == start is NOT overlapping
+        # U-BK-04: 30-minute post-meeting buffer boundary
         self.assertEqual(
             slot_availability(self.hall1.id, e, e + timedelta(hours=1))['state'],
+            'pending_overlap',
+        )
+        self.assertEqual(
+            slot_availability(self.hall1.id, e + timedelta(minutes=29), e + timedelta(hours=1))['state'],
+            'pending_overlap',
+        )
+        self.assertEqual(
+            slot_availability(self.hall1.id, e + timedelta(minutes=30), e + timedelta(hours=1))['state'],
             'available',
         )
 
@@ -61,10 +69,12 @@ class BookingsUnitAndIntegrationTests(TestCase):
         # U-BK-08: different hall is available
         self.assertEqual(slot_availability(self.hall2.id, s, e)['state'], 'available')
 
-        # U-BK-02: approved -> booked
+        # U-BK-02: approved -> booked with +30p message
         pending.status = 'Duyệt'
         pending.save()
-        self.assertEqual(slot_availability(self.hall1.id, s, e)['state'], 'booked')
+        avail_booked = slot_availability(self.hall1.id, e + timedelta(minutes=15), e + timedelta(hours=1))
+        self.assertEqual(avail_booked['state'], 'booked')
+        self.assertIn('+30p', avail_booked['message'])
 
         # U-BK-06: cancelled / rejected does not block
         pending.status = 'Từ chối'

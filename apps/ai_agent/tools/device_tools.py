@@ -65,7 +65,7 @@ def device_meeting_info(node_id: int) -> dict:
     now = timezone.now()
     booking = Booking.objects.filter(
         hall=hall, status='Duyệt', end_at__gte=now,
-        start_at__lte=now + timedelta(minutes=30),
+        start_at__lte=now + timedelta(minutes=15),
     ).order_by('start_at').first()
     if booking is None:
         return {'ok': True, 'found': False,
