@@ -388,6 +388,7 @@ class ApiService {
     final uri = Uri.parse(bookingId == null ? '$_baseUrl${AppConstants.bookingCreateEndpoint}' : '$_baseUrl/bookings/$bookingId/reschedule/');
     try {
       final headers = _buildHeaders();
+      if (!kIsWeb) headers['Referer'] = uri.toString();
       headers['Accept'] = 'application/json';
       headers['Content-Type'] = 'application/json';
       headers['X-CSRFToken'] = _csrfToken ?? '';
