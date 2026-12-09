@@ -42,6 +42,14 @@
     </div>
 
     <div class="d-flex align-items-center gap-2">
+        {% if is_host and booking.status == 'Chưa Duyệt' or is_host and booking.status == 'Duyệt' %}
+        <form method="post" action="{% url 'booking_cancel' booking.id %}" class="d-inline m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger btn-sm px-3" style="border-radius: 8px;" data-confirm="Bạn chắc chắn muốn hủy lịch họp này?">
+                Hủy lịch
+            </button>
+        </form>
+        {% endif %}
         <a href="{% url 'hall_detail' booking.hall.id %}" class="btn btn-primary btn-sm px-3 shadow-sm" style="border-radius: 8px;">
             Bảng Điều Khiển IoT
         </a>

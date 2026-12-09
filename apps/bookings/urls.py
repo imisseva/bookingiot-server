@@ -14,6 +14,7 @@ urlpatterns = [
     path('bookings/create/', views.booking_create, name='booking_create'),
     path('bookings/', views.booking_create, name='booking_store'),
     path('bookings/<int:booking_id>/manage/', views.booking_manage_view, name='booking_manage'),
+    path('bookings/<int:booking_id>/cancel/', views.booking_cancel_view, name='booking_cancel'),
     path('bookings/<int:booking_id>/participants/add/', views.booking_add_participants, name='booking_add_participants'),
     path('bookings/<int:booking_id>/participants/<int:participant_id>/remove/', views.booking_remove_participant, name='booking_remove_participant'),
     path('bookings/invite/<str:token>/', views.meeting_invite_respond_view, name='meeting_invite_respond'),

@@ -234,3 +234,46 @@ class BookingsUnitAndIntegrationTests(TestCase):
         self.assertEqual(res.status_code, 200)
         msgs = [str(m) for m in res.context['messages']]
         self.assertTrue(any(f'#{b2.id}' in m and 'Overlapping Waiting' in m for m in msgs))
+
+    def test_host_can_cancel_own_booking_and_non_host_blocked(self):
+        b1 = Booking.objects.create(
+            user=self.host,
+            hall=self.hall1,
+            title='Host Cancel Test',
+            start_at=self.base,
+            end_at=self.base + timedelta(hours=2),
+            status='Duyệt',
+            conflict=True,
+        )
+        b2 = Booking.objects.create(
+            user=self.guest,
+            hall=self.hall1,
+            title='Waiting Booking',
+            start_at=self.base,
+            end_at=self.base + timedelta(hours=2),
+            status='Chưa Duyệt',
+            conflict=True,
+        )
+
+        # Guest cannot cancel host's booking
+        self.client.force_login(self.guest)
+        res_forbid = self.client.post(
+            reverse('booking_cancel', args=[b1.id]),
+            HTTP_ACCEPT='application/json',
+        )
+        self.assertEqual(res_forbid.status_code, 403)
+        b1.refresh_from_db()
+        self.assertEqual(b1.status, 'Duyệt')
+
+        # Host cancels -> status='Đã Hủy', b2.conflict cleared
+        self.client.force_login(self.host)
+        res_ok = self.client.post(
+            reverse('booking_cancel', args=[b1.id]),
+            HTTP_ACCEPT='application/json',
+        )
+        self.assertEqual(res_ok.status_code, 200)
+        b1.refresh_from_db()
+        b2.refresh_from_db()
+        self.assertEqual(b1.status, 'Đã Hủy')
+        self.assertFalse(b1.conflict)
+        self.assertFalse(b2.conflict)

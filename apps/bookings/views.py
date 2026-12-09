@@ -567,6 +567,62 @@ def admin_booking_update_status(request, booking_id):
 
 
 @login_required
+@transaction.atomic
+def booking_cancel_view(request, booking_id):
+    """Cho phép chủ đơn (hoặc Admin) hủy lịch 'Chưa Duyệt' / 'Duyệt' chưa kết thúc."""
+    if request.method != 'POST':
+        return redirect('my_bookings')
+
+    is_json = (
+        request.headers.get('Accept') == 'application/json'
+        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or request.GET.get('format') == 'json'
+    )
+    booking = get_object_or_404(Booking.objects.select_for_update(), pk=booking_id)
+
+    if booking.user_id != request.user.id and request.user.role != 'Admin':
+        err_msg = 'Bạn không có quyền hủy lịch đặt phòng này.'
+        if is_json:
+            return JsonResponse({'ok': False, 'success': False, 'error': err_msg}, status=403)
+        messages.error(request, err_msg)
+        return redirect('my_bookings')
+
+    now = timezone.now()
+    if booking.status not in ('Chưa Duyệt', 'Duyệt') or booking.end_at <= now:
+        err_msg = 'Chỉ có thể hủy lịch đang chờ duyệt hoặc đã duyệt và chưa kết thúc.'
+        if is_json:
+            return JsonResponse({'ok': False, 'success': False, 'error': err_msg}, status=400)
+        messages.error(request, err_msg)
+        return redirect('my_bookings')
+
+    old_status = booking.status
+    booking.status = 'Đã Hủy'
+    booking.conflict = False
+    booking.save(update_fields=['status', 'conflict'])
+    recalculate_all_conflicts([booking.hall_id])
+
+    from apps.notifications.services import enqueue_notification
+    time_range = f"{timezone.localtime(booking.start_at):%H:%M %d/%m} - {timezone.localtime(booking.end_at):%H:%M %d/%m}"
+    if old_status == 'Duyệt':
+        for p in booking.participants.filter(invite_status='ACCEPTED').exclude(user_id=booking.user_id).select_related('user'):
+            enqueue_notification(
+                recipient_user=p.user,
+                recipient_email=p.user.email or '',
+                subject=f'Cuộc họp "{booking.title}" đã bị hủy',
+                message=f'Chủ trì đã hủy cuộc họp "{booking.title}" tại {booking.hall.name} ({time_range}).',
+                notification_type='GENERAL',
+                action_url='/invitations/',
+            )
+
+    msg = f'Đã hủy lịch "{booking.title}" và giải phóng khung giờ.'
+    if is_json:
+        return JsonResponse({'ok': True, 'success': True, 'message': msg, 'status': booking.status})
+    messages.success(request, msg)
+    next_url = request.POST.get('next')
+    return redirect(next_url or 'my_bookings')
+
+
+@login_required
 def booking_manage_view(request, booking_id):
     """
     Trang Quản lý cuộc họp dành cho Người chủ trì (Host) hoặc Admin:
