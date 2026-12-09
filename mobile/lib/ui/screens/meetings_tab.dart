@@ -80,28 +80,51 @@ class _MeetingsTabState extends State<MeetingsTab> {
     );
   }
 
-  Widget _buildStatusBadge(String status, bool isApproved) {
-    final isRejected = status.toLowerCase().contains('chối');
-    final bg = isApproved
+  Widget _buildSingleStatusBadge(BookingModel b) {
+    final status = b.status;
+    final isApproved = status == 'Duyệt';
+    final isRejected = status == 'Từ Chối';
+    final isCancelled = status == 'Đã Hủy';
+    final isConflict = !isApproved && !isRejected && !isCancelled && b.conflict;
+
+    final String label = isApproved
+        ? 'Đã duyệt'
+        : isRejected
+            ? 'Từ chối'
+            : isCancelled
+                ? 'Đã hủy'
+                : isConflict
+                    ? 'Trùng lịch'
+                    : 'Chờ duyệt';
+
+    final Color bg = isApproved
         ? const Color(0xFFECFDF5)
-        : isRejected
-        ? AppColors.dangerBg
-        : const Color(0xFFFFFBEB);
-    final border = isApproved
+        : (isRejected || isConflict)
+            ? AppColors.dangerBg
+            : isCancelled
+                ? AppColors.subtle
+                : const Color(0xFFFFFBEB);
+    final Color border = isApproved
         ? const Color(0xFFA7F3D0)
-        : isRejected
-        ? const Color(0xFFFECDD3)
-        : const Color(0xFFFDE68A);
-    final text = isApproved
+        : (isRejected || isConflict)
+            ? const Color(0xFFFECDD3)
+            : isCancelled
+                ? AppColors.border
+                : const Color(0xFFFDE68A);
+    final Color text = isApproved
         ? const Color(0xFF047857)
-        : isRejected
-        ? AppColors.danger
-        : const Color(0xFFB45309);
-    final icon = isApproved
+        : (isRejected || isConflict)
+            ? AppColors.danger
+            : isCancelled
+                ? AppColors.textMuted
+                : const Color(0xFFB45309);
+    final IconData icon = isApproved
         ? Icons.check_circle_outline_rounded
-        : isRejected
-        ? Icons.cancel_outlined
-        : Icons.schedule_rounded;
+        : isRejected || isCancelled
+            ? Icons.cancel_outlined
+            : isConflict
+                ? Icons.warning_amber_rounded
+                : Icons.schedule_rounded;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -116,7 +139,7 @@ class _MeetingsTabState extends State<MeetingsTab> {
           Icon(icon, size: 11, color: text),
           const SizedBox(width: 3),
           Text(
-            status,
+            label,
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
@@ -128,58 +151,150 @@ class _MeetingsTabState extends State<MeetingsTab> {
     );
   }
 
-  Widget _buildConflictBadge(bool conflict) {
-    if (conflict) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(
-          color: AppColors.dangerBg,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: const Color(0xFFFECDD3)),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.warning_amber_rounded,
-              size: 11,
-              color: AppColors.danger,
-            ),
-            SizedBox(width: 3),
-            Text(
-              'Trùng lịch',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: AppColors.danger,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFECFDF5),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFA7F3D0)),
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.check_circle_outline_rounded,
-            size: 11,
-            color: Color(0xFF047857),
+  Future<void> _confirmAndCancelBooking(BookingModel b) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hủy lịch họp?'),
+        content: Text('Bạn có chắc chắn muốn hủy cuộc họp "${b.title}" không?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Đóng'),
           ),
-          SizedBox(width: 3),
-          Text(
-            'Hợp lệ',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF047857),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xác nhận hủy'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    final res = await widget.viewModel.cancelBooking(b.id);
+    if (!mounted) return;
+    final ok = res['ok'] == true || res['success'] == true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok ? (res['message'] ?? 'Đã hủy lịch họp.') : (res['error'] ?? 'Không thể hủy lịch họp.')),
+        backgroundColor: ok ? AppColors.accent : AppColors.danger,
+      ),
+    );
+  }
+
+  void _showBookingDetailSheet(BookingModel b) {
+    final canCancel = b.canCancel || b.status == 'Chưa Duyệt' || b.status == 'Duyệt';
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        decoration: const BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      b.title,
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textMain),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _buildSingleStatusBadge(b),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _detailRow(Icons.meeting_room_outlined, 'Phòng họp', b.hallLocation.isNotEmpty ? '${b.hallName} (${b.hallLocation})' : b.hallName),
+              _detailRow(Icons.schedule_outlined, 'Thời gian', '${b.startAt} – ${b.endAt}'),
+              _detailRow(Icons.people_outline, 'Thành viên', '${b.participantsCount} đã mời · dự kiến ${b.attendee} người'),
+              if (b.content != null && b.content!.trim().isNotEmpty)
+                _detailRow(Icons.notes_outlined, 'Nội dung', b.content!.trim()),
+              if (b.requirement != null && b.requirement!.trim().isNotEmpty)
+                _detailRow(Icons.handyman_outlined, 'Yêu cầu', b.requirement!.trim()),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  if (canCancel)
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.danger,
+                          side: const BorderSide(color: Color(0xFFFECDD3)),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _confirmAndCancelBooking(b);
+                        },
+                        icon: const Icon(Icons.cancel_outlined, size: 18),
+                        label: const Text('Hủy lịch'),
+                      ),
+                    ),
+                  if (canCancel && b.isApproved) const SizedBox(width: 10),
+                  if (b.isApproved)
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: AppColors.primaryText,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          MeetingManageSheet.show(
+                            context,
+                            bookingId: b.id,
+                            viewModel: widget.viewModel,
+                          );
+                        },
+                        icon: const Icon(Icons.manage_accounts_outlined, size: 18),
+                        label: const Text('Quản lý họp'),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _detailRow(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: AppColors.textMuted),
+          const SizedBox(width: 8),
+          Expanded(
+            child: RichText(
+              text: TextSpan(
+                style: const TextStyle(fontSize: 13, color: AppColors.textMain),
+                children: [
+                  TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textMuted)),
+                  TextSpan(text: value),
+                ],
+              ),
             ),
           ),
         ],
@@ -191,7 +306,10 @@ class _MeetingsTabState extends State<MeetingsTab> {
     final isApproved = b.isApproved;
     final timeDate = _splitTimeAndDate(b.startAt);
 
-    return Container(
+    return InkWell(
+      onTap: () => _showBookingDetailSheet(b),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: AppColors.card,
@@ -290,14 +408,7 @@ class _MeetingsTabState extends State<MeetingsTab> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _buildConflictBadge(b.conflict),
-                              const SizedBox(width: 4),
-                              _buildStatusBadge(b.status, isApproved),
-                            ],
-                          ),
+                          _buildSingleStatusBadge(b),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -427,6 +538,7 @@ class _MeetingsTabState extends State<MeetingsTab> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

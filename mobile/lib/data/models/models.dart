@@ -83,26 +83,34 @@ class HallModel {
 
 class BookingModel {
   final int id;
+  final int? hallId;
   final String title;
   final String hallName;
+  final String hallLocation;
   final String startAt;
   final String endAt;
   final String status;
   final bool conflict;
+  final bool canCancel;
   final int participantsCount;
+  final int attendee;
   final String? content;
   final String? requirement;
   final int lateGraceMinutes;
 
   BookingModel({
     required this.id,
+    this.hallId,
     required this.title,
     required this.hallName,
+    this.hallLocation = '',
     required this.startAt,
     required this.endAt,
     required this.status,
     this.conflict = false,
+    this.canCancel = false,
     this.participantsCount = 0,
+    this.attendee = 1,
     this.content,
     this.requirement,
     this.lateGraceMinutes = 15,
@@ -113,13 +121,17 @@ class BookingModel {
   factory BookingModel.fromJson(Map<String, dynamic> json) {
     return BookingModel(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+      hallId: json['hall_id'] is int ? json['hall_id'] : int.tryParse(json['hall_id']?.toString() ?? ''),
       title: json['title']?.toString() ?? 'Cuộc họp',
       hallName: json['hall_name']?.toString() ?? '',
+      hallLocation: json['hall_location']?.toString() ?? '',
       startAt: json['start_at']?.toString() ?? '',
       endAt: json['end_at']?.toString() ?? '',
       status: json['status']?.toString() ?? 'Chờ duyệt',
       conflict: json['conflict'] == true,
+      canCancel: json['can_cancel'] == true,
       participantsCount: json['participants_count'] is int ? json['participants_count'] : 0,
+      attendee: json['attendee'] is int ? json['attendee'] : int.tryParse(json['attendee']?.toString() ?? '1') ?? 1,
       content: json['content']?.toString(),
       requirement: json['requirement']?.toString(),
       lateGraceMinutes: json['late_grace_minutes'] is int
@@ -166,6 +178,8 @@ class InvitationModel {
 class CalendarBookingModel {
   final DateTime? startDate;
   final DateTime? lastDate;
+  final DateTime? startIso;
+  final DateTime? endIso;
   final int id;
   final String title;
   final String hallName;
@@ -176,6 +190,8 @@ class CalendarBookingModel {
   CalendarBookingModel({
     this.startDate,
     this.lastDate,
+    this.startIso,
+    this.endIso,
     required this.id,
     required this.title,
     required this.hallName,
@@ -188,6 +204,8 @@ class CalendarBookingModel {
     return CalendarBookingModel(
       startDate: DateTime.tryParse(json['start_date']?.toString() ?? ''),
       lastDate: DateTime.tryParse(json['last_date']?.toString() ?? ''),
+      startIso: DateTime.tryParse(json['start_iso']?.toString() ?? ''),
+      endIso: DateTime.tryParse(json['end_iso']?.toString() ?? ''),
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
       title: json['title']?.toString() ?? 'Lịch họp',
       hallName: json['hall_name']?.toString() ?? '',
@@ -208,8 +226,9 @@ class ActiveMeetingModel {
   final String status;
   final bool isHost;
   final bool canControl;
-  final int lightLevel;
-  final int fanLevel;
+  final bool nodeOnline;
+  final int? lightLevel;
+  final int? fanLevel;
   final List<ParticipantModel> participants;
   final SensorDataModel? sensors;
 
@@ -223,8 +242,9 @@ class ActiveMeetingModel {
     required this.status,
     this.isHost = false,
     this.canControl = false,
-    this.lightLevel = 0,
-    this.fanLevel = 0,
+    this.nodeOnline = false,
+    this.lightLevel,
+    this.fanLevel,
     required this.participants,
     this.sensors,
   });
@@ -251,12 +271,13 @@ class ActiveMeetingModel {
       status: json['status']?.toString() ?? '',
       isHost: json['is_host'] == true,
       canControl: json['can_control'] == true,
+      nodeOnline: json['node_online'] == true,
       lightLevel: json['light_level'] is int
           ? json['light_level']
-          : int.tryParse(json['light_level']?.toString() ?? '0') ?? 0,
+          : int.tryParse(json['light_level']?.toString() ?? ''),
       fanLevel: json['fan_level'] is int
           ? json['fan_level']
-          : int.tryParse(json['fan_level']?.toString() ?? '0') ?? 0,
+          : int.tryParse(json['fan_level']?.toString() ?? ''),
       participants: participantsList,
       sensors: sensorObj,
     );
@@ -264,24 +285,26 @@ class ActiveMeetingModel {
 }
 
 class SensorDataModel {
-  final double temperature;
-  final double humidity;
+  final double? temperature;
+  final double? humidity;
   final bool fireDetected;
-  final int occupancy;
+  final int? occupancy;
 
   SensorDataModel({
-    required this.temperature,
-    required this.humidity,
+    this.temperature,
+    this.humidity,
     required this.fireDetected,
-    required this.occupancy,
+    this.occupancy,
   });
 
   factory SensorDataModel.fromJson(Map<String, dynamic> json) {
     return SensorDataModel(
-      temperature: (json['temperature'] is num) ? (json['temperature'] as num).toDouble() : 26.0,
-      humidity: (json['humidity'] is num) ? (json['humidity'] as num).toDouble() : 60.0,
+      temperature: (json['temperature'] is num) ? (json['temperature'] as num).toDouble() : null,
+      humidity: (json['humidity'] is num) ? (json['humidity'] as num).toDouble() : null,
       fireDetected: json['fire_detected'] == true,
-      occupancy: (json['occupancy'] is int) ? json['occupancy'] : 0,
+      occupancy: (json['occupancy'] is int)
+          ? json['occupancy']
+          : int.tryParse(json['occupancy']?.toString() ?? ''),
     );
   }
 }
@@ -406,8 +429,8 @@ class HallDetailModel {
   final bool canControl;
   final List<EquipmentModel> equipments;
   final SensorDataModel sensors;
-  final int lightLevel;
-  final int fanLevel;
+  final int? lightLevel;
+  final int? fanLevel;
   final List<CalendarBookingModel> schedule;
   final List<IoTCommandLogModel> commands;
   final List<IoTAlertModel> alerts;
@@ -418,8 +441,8 @@ class HallDetailModel {
     required this.canControl,
     required this.equipments,
     required this.sensors,
-    required this.lightLevel,
-    required this.fanLevel,
+    this.lightLevel,
+    this.fanLevel,
     required this.schedule,
     this.commands = const [],
     this.alerts = const [],
@@ -458,9 +481,13 @@ class HallDetailModel {
       equipments: eqList,
       sensors: json['sensors'] is Map<String, dynamic>
           ? SensorDataModel.fromJson(json['sensors'])
-          : SensorDataModel(temperature: 26.0, humidity: 60.0, fireDetected: false, occupancy: 0),
-      lightLevel: json['light_level'] is int ? json['light_level'] : 0,
-      fanLevel: json['fan_level'] is int ? json['fan_level'] : 0,
+          : SensorDataModel(fireDetected: false),
+      lightLevel: json['light_level'] is int
+          ? json['light_level']
+          : int.tryParse(json['light_level']?.toString() ?? ''),
+      fanLevel: json['fan_level'] is int
+          ? json['fan_level']
+          : int.tryParse(json['fan_level']?.toString() ?? ''),
       schedule: schedList,
       commands: cmdList,
       alerts: alertList,

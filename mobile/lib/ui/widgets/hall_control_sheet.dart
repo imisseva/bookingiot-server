@@ -64,18 +64,7 @@ class _HallControlSheetState extends State<HallControlSheet> {
   Timer? _fanDebounceTimer;
   int _fanSeq = 0;
 
-  // Door control state
-  bool _isSendingDoor = false;
-  String _doorStatus = '';
-
-  // Auto Mode
-  bool _autoMode = true;
-  bool _isTogglingAuto = false;
-
-  // Config parameters
-  int _emptyTimeoutMinutes = 3;
-  double _tempThreshold = 25.0;
-  int _tempStepPercent = 5;
+  // Light & Fan sliders state with debounce and rollback
 
   @override
   void initState() {
@@ -119,9 +108,9 @@ class _HallControlSheetState extends State<HallControlSheet> {
         _detail = res;
         _hall = res.hall;
         _canControl = res.canControl;
-        _lightLevel = res.lightLevel.toDouble().clamp(0, 100);
+        _lightLevel = (res.lightLevel ?? 0).toDouble().clamp(0, 100);
         _confirmedLightLevel = _lightLevel;
-        _fanLevel = res.fanLevel.toDouble().clamp(0, 100);
+        _fanLevel = (res.fanLevel ?? 0).toDouble().clamp(0, 100);
         _confirmedFanLevel = _fanLevel;
         _lastUpdated = DateTime.now();
         _isLoading = false;
@@ -177,11 +166,11 @@ class _HallControlSheetState extends State<HallControlSheet> {
         _canControl = res.canControl;
         // Only update sliders from server if user isn't currently dragging/sending
         if (!_isSendingLight && (_lightDebounceTimer == null || !_lightDebounceTimer!.isActive)) {
-          _lightLevel = res.lightLevel.toDouble().clamp(0, 100);
+          _lightLevel = (res.lightLevel ?? 0).toDouble().clamp(0, 100);
           _confirmedLightLevel = _lightLevel;
         }
         if (!_isSendingFan && (_fanDebounceTimer == null || !_fanDebounceTimer!.isActive)) {
-          _fanLevel = res.fanLevel.toDouble().clamp(0, 100);
+          _fanLevel = (res.fanLevel ?? 0).toDouble().clamp(0, 100);
           _confirmedFanLevel = _fanLevel;
         }
         _lastUpdated = DateTime.now();
@@ -285,250 +274,6 @@ class _HallControlSheetState extends State<HallControlSheet> {
         });
       }
     });
-  }
-
-  Future<void> _handleDoorUnlock() async {
-    if (!_canControl || _isSendingDoor) return;
-
-    setState(() {
-      _isSendingDoor = true;
-      _doorStatus = 'Đang gửi lệnh mở cửa…';
-    });
-
-    final res = await widget.viewModel.sendHallIoTCommand(
-      widget.hallId,
-      'open_door',
-    );
-
-    if (!mounted) return;
-
-    setState(() => _isSendingDoor = false);
-
-    if (res['ok'] == true) {
-      setState(() {
-        _doorStatus = 'Đã gửi lệnh mở cửa';
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đã gửi lệnh mở cửa.'),
-          backgroundColor: AppColors.accent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } else {
-      final isForbidden = res['statusCode'] == 403;
-      setState(() {
-        if (isForbidden) {
-          _canControl = false;
-          _permissionError = res['error'] ?? 'Bạn không có quyền mở cửa phòng họp này.';
-          _doorStatus = 'Quyền bị từ chối (403)';
-        } else {
-          _doorStatus = 'Lỗi: ${res['error'] ?? 'Không thể mở cửa'}';
-        }
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(res['error'] ?? 'Không thể kích hoạt mở cửa.'),
-          backgroundColor: AppColors.danger,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _toggleAutoMode() async {
-    if (!_canControl || _isTogglingAuto) return;
-
-    setState(() => _isTogglingAuto = true);
-
-    final res = await widget.viewModel.sendHallIoTCommand(
-      widget.hallId,
-      'toggle_auto_mode',
-    );
-
-    if (!mounted) return;
-
-    setState(() => _isTogglingAuto = false);
-
-    if (res['ok'] == true) {
-      setState(() {
-        _autoMode = res['auto_mode'] == true ? true : !_autoMode;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(res['message'] ?? 'Đã chuyển đổi chế độ Tự động hóa IoT.'),
-          backgroundColor: AppColors.accent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } else {
-      final isForbidden = res['statusCode'] == 403;
-      if (isForbidden) {
-        setState(() {
-          _canControl = false;
-          _permissionError = res['error'];
-        });
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(res['error'] ?? 'Không thể đổi chế độ tự động hóa.'),
-          backgroundColor: AppColors.danger,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  void _showConfigSheet() {
-    final timeoutCtrl = TextEditingController(text: _emptyTimeoutMinutes.toString());
-    final tempCtrl = TextEditingController(text: _tempThreshold.toString());
-    final stepCtrl = TextEditingController(text: _tempStepPercent.toString());
-    bool isSaving = false;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Container(
-          padding: EdgeInsets.only(
-            top: 20,
-            left: 20,
-            right: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          decoration: const BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Row(
-                children: [
-                  Icon(Icons.tune, size: 20, color: AppColors.primary),
-                  SizedBox(width: 8),
-                  Text(
-                    'Cấu hình Tự Động Hóa IoT',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textMain),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Empty timeout field
-              TextField(
-                controller: timeoutCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Thời gian tắt khi phòng trống (phút)',
-                  helperText: 'Tự động tắt đèn/quạt khi PIR báo không có người',
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // Temperature threshold field
-              TextField(
-                controller: tempCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
-                  labelText: 'Ngưỡng nhiệt độ kích hoạt quạt (°C)',
-                  helperText: 'Bật quạt khi nhiệt độ phòng vượt mức này',
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // Step percent field
-              TextField(
-                controller: stepCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Bước tăng tốc độ quạt (% / °C)',
-                  helperText: 'Tăng tốc độ quạt thêm % cho mỗi độ C tăng thêm',
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: isSaving ? null : () => Navigator.of(ctx).pop(),
-                      child: const Text('Hủy'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: isSaving
-                          ? null
-                          : () async {
-                              final timeout = int.tryParse(timeoutCtrl.text.trim()) ?? 3;
-                              final temp = double.tryParse(tempCtrl.text.trim()) ?? 25.0;
-                              final step = int.tryParse(stepCtrl.text.trim()) ?? 5;
-
-                              setSheetState(() => isSaving = true);
-                              final res = await widget.viewModel.sendHallIoTCommand(
-                                widget.hallId,
-                                'update_config',
-                                extraParams: {
-                                  'empty_timeout_minutes': timeout.toString(),
-                                  'temp_threshold': temp.toString(),
-                                  'temp_step_percent': step.toString(),
-                                },
-                              );
-
-                              if (ctx.mounted) {
-                                Navigator.of(ctx).pop();
-                              }
-
-                              if (!mounted) return;
-
-                              if (res['ok'] == true) {
-                                setState(() {
-                                  _emptyTimeoutMinutes = timeout;
-                                  _tempThreshold = temp;
-                                  _tempStepPercent = step;
-                                });
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Đã cập nhật thông số cấu hình tự động hóa.'),
-                                    backgroundColor: AppColors.accent,
-                                  ),
-                                );
-                              } else {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(res['error'] ?? 'Không thể cập nhật cấu hình.'),
-                                    backgroundColor: AppColors.danger,
-                                  ),
-                                );
-                              }
-                            },
-                      child: isSaving
-                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Lưu cấu hình'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -682,7 +427,7 @@ class _HallControlSheetState extends State<HallControlSheet> {
                         statusText: _lightStatus,
                         isSending: _isSendingLight,
                         unit: '%',
-                        onChanged: _canControl ? _onLightSliderChanged : null,
+                        onChanged: (_canControl && nodeOnline) ? _onLightSliderChanged : null,
                       ),
                       const SizedBox(height: 14),
 
@@ -695,127 +440,12 @@ class _HallControlSheetState extends State<HallControlSheet> {
                         statusText: _fanStatus,
                         isSending: _isSendingFan,
                         unit: '%',
-                        onChanged: _canControl ? _onFanSliderChanged : null,
+                        onChanged: (_canControl && nodeOnline) ? _onFanSliderChanged : null,
                       ),
                       const SizedBox(height: 14),
 
-                      // Door Lock Relay Card
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppColors.card,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Row(
-                                  children: [
-                                    Icon(Icons.door_sliding_outlined, size: 20, color: AppColors.primary),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'Điều khiển cửa',
-                                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textMain),
-                                    ),
-                                  ],
-                                ),
-                                if (_doorStatus.isNotEmpty)
-                                  Text(
-                                    _doorStatus,
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.accent),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 44,
-                              child: ElevatedButton.icon(
-                                onPressed: (_canControl && !_isSendingDoor) ? _handleDoorUnlock : null,
-                                icon: _isSendingDoor
-                                    ? const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                      )
-                                    : const Icon(Icons.lock_open, size: 18),
-                                label: const Text('Mở cửa'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Automation Mode & Config
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppColors.card,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Row(
-                                  children: [
-                                    Icon(Icons.auto_awesome, size: 20, color: Color(0xFF8B5CF6)),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'Tự động hóa IoT',
-                                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textMain),
-                                    ),
-                                  ],
-                                ),
-                                Switch.adaptive(
-                                  value: _autoMode,
-                                  activeTrackColor: AppColors.accent,
-                                  onChanged: _canControl ? (_) => _toggleAutoMode() : null,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              'Khi bật, hệ thống sẽ tự động điều chỉnh quạt theo nhiệt độ cảm biến và tự tắt đèn/quạt khi phòng không có người.',
-                              style: TextStyle(fontSize: 11, color: AppColors.textMuted),
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton.icon(
-                                onPressed: _canControl ? _showConfigSheet : null,
-                                icon: const Icon(Icons.tune, size: 16),
-                                label: const Text('Điều chỉnh thông số tự động hóa'),
-                                style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(color: AppColors.border),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Real Alerts Section from Backend
+                      // Real Alerts Section from Backend (scoped to user's booking window)
                       _buildAlertsSection(),
-
-                      const SizedBox(height: 14),
-
-                      // Real Commands History Section from Backend
-                      _buildCommandsSection(),
 
                       const SizedBox(height: 72),
                     ],
@@ -835,11 +465,12 @@ class _HallControlSheetState extends State<HallControlSheet> {
   }
 
   Widget _buildSensorsCard(String timeStr) {
+    final nodeOnline = _hall?.nodeOnline ?? false;
     final sensors = _detail?.sensors;
-    final temp = sensors?.temperature ?? 26.0;
-    final hum = sensors?.humidity ?? 60.0;
-    final occ = sensors?.occupancy ?? 0;
-    final fire = sensors?.fireDetected ?? false;
+    final temp = nodeOnline ? sensors?.temperature : null;
+    final hum = nodeOnline ? sensors?.humidity : null;
+    final occ = nodeOnline ? sensors?.occupancy : null;
+    final fire = nodeOnline && (sensors?.fireDetected ?? false);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -865,7 +496,7 @@ class _HallControlSheetState extends State<HallControlSheet> {
                 ],
               ),
               Text(
-                'Cập nhật: $timeStr',
+                nodeOnline ? 'Cập nhật: $timeStr' : 'Node ngoại tuyến',
                 style: const TextStyle(fontSize: 10, color: AppColors.textSubtle),
               ),
             ],
@@ -873,17 +504,17 @@ class _HallControlSheetState extends State<HallControlSheet> {
           const SizedBox(height: 12),
           Row(
             children: [
-              _buildSensorMetric(Icons.thermostat, const Color(0xFFEF4444), 'Nhiệt độ', '$temp°C'),
+              _buildSensorMetric(Icons.thermostat, const Color(0xFFEF4444), 'Nhiệt độ', temp != null ? '$temp°C' : 'Không nhận được'),
               const SizedBox(width: 8),
-              _buildSensorMetric(Icons.water_drop, const Color(0xFF0284C7), 'Độ ẩm', '$hum%'),
+              _buildSensorMetric(Icons.water_drop, const Color(0xFF0284C7), 'Độ ẩm', hum != null ? '$hum%' : 'Không nhận được'),
               const SizedBox(width: 8),
-              _buildSensorMetric(Icons.people_outline, const Color(0xFF10B981), 'Người trong phòng', '$occ'),
+              _buildSensorMetric(Icons.people_outline, const Color(0xFF10B981), 'Người trong phòng', occ != null ? '$occ' : 'Không nhận được'),
               const SizedBox(width: 8),
               _buildSensorMetric(
                 Icons.local_fire_department,
-                fire ? AppColors.danger : AppColors.accent,
+                !nodeOnline ? AppColors.textSubtle : (fire ? AppColors.danger : AppColors.accent),
                 'Báo cháy',
-                fire ? 'CẢNH BÁO' : 'An toàn',
+                !nodeOnline ? 'Không nhận được' : (fire ? 'CẢNH BÁO' : 'An toàn'),
               ),
             ],
           ),
@@ -1140,101 +771,4 @@ class _HallControlSheetState extends State<HallControlSheet> {
     );
   }
 
-  Widget _buildCommandsSection() {
-    final commands = _detail?.commands ?? [];
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.history_rounded, size: 18, color: AppColors.primary),
-              const SizedBox(width: 8),
-              const Text(
-                'Lịch sử lệnh điều khiển gần đây',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textMain),
-              ),
-              const Spacer(),
-              if (commands.isNotEmpty)
-                Text(
-                  '${commands.length} lệnh',
-                  style: const TextStyle(fontSize: 11, color: AppColors.textSubtle),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (commands.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.subtle,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Text(
-                'Chưa có lệnh điều khiển nào được ghi nhận gần đây.',
-                style: TextStyle(fontSize: 11, color: AppColors.textMuted),
-              ),
-            )
-          else
-            _historyPages(commands.map((cmd) {
-              final status = cmd.status.toUpperCase();
-              final isSuccess = status == 'APPLIED' || status == 'ACKED';
-              final isFailed = status == 'FAILED' || status == 'TIMEOUT';
-              final statusColor = isSuccess ? AppColors.accent : (isFailed ? AppColors.danger : AppColors.textMuted);
-              final statusBg = isSuccess ? AppColors.accentTint : (isFailed ? AppColors.dangerBg : AppColors.subtle);
-
-              return Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppColors.subtle,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            cmd.description,
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMain),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${cmd.source} • ${cmd.createdAt}',
-                            style: const TextStyle(fontSize: 9, color: AppColors.textSubtle),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: statusBg,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        status,
-                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: statusColor),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList()),
-        ],
-      ),
-    );
-  }
 }

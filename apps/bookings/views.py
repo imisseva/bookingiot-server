@@ -84,6 +84,23 @@ def my_bookings_view(request):
         .prefetch_related('participants', 'attendance_logs')
         .order_by('-created_at')
     )
+    pending_ids = [b for b in my_bookings if b.status == 'Chưa Duyệt']
+    for b in my_bookings:
+        b.has_approved_conflict = False
+    if pending_ids:
+        approved_ranges = list(
+            Booking.objects.filter(
+                hall_id__in={b.hall_id for b in pending_ids},
+                status='Duyệt',
+                start_at__lt=max(b.end_at for b in pending_ids),
+                end_at__gt=min(b.start_at for b in pending_ids),
+            ).values('hall_id', 'start_at', 'end_at')
+        )
+        for b in pending_ids:
+            b.has_approved_conflict = any(
+                a['hall_id'] == b.hall_id and a['start_at'] < b.end_at and a['end_at'] > b.start_at
+                for a in approved_ranges
+            )
 
     total_count = len(my_bookings)
     approved_count = sum(1 for b in my_bookings if b.status == 'Duyệt')

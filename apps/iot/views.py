@@ -870,7 +870,7 @@ def iot_hall_detail(request, hall_id):
     now = timezone.now()
 
     hall_approved_bookings = list(
-        hall.bookings.filter(status='Duyệt').select_related('user').order_by('-start_at')[:8]
+        hall.bookings.filter(status='Duyệt', end_at__gte=now).select_related('user').order_by('start_at')[:20]
     )
     active_window_bookings = list(
         hall.bookings.filter(status='Duyệt', end_at__gte=now - timedelta(hours=2))
@@ -923,10 +923,10 @@ def iot_hall_detail(request, hall_id):
                     'temperature': None,
                     'humidity': None,
                     'fire_detected': False,
-                    'occupancy': 0,
+                    'occupancy': None,
                 },
-                'light_level': 0,
-                'fan_level': 0,
+                'light_level': None,
+                'fan_level': None,
                 'commands': [],
                 'alerts': [],
                 'schedule': [
@@ -936,6 +936,8 @@ def iot_hall_detail(request, hall_id):
                         'host': getattr(b.user, 'fullname', '') or b.user.username,
                         'start_at': timezone.localtime(b.start_at).strftime('%H:%M %d/%m'),
                         'end_at': timezone.localtime(b.end_at).strftime('%H:%M %d/%m'),
+                        'start_iso': timezone.localtime(b.start_at).isoformat(),
+                        'end_iso': timezone.localtime(b.end_at).isoformat(),
                     }
                     for b in hall_approved_bookings
                 ],
@@ -964,8 +966,20 @@ def iot_hall_detail(request, hall_id):
     chart_temps = [r.temperature for r in recent_readings]
     chart_hums = [r.humidity for r in recent_readings]
 
-    recent_commands = list(DeviceCommand.objects.filter(device__hall=hall).select_related('device', 'issued_by').order_by('-created_at')[:10]) if can_control else []
-    recent_alerts = list(IoTAlert.objects.filter(hall=hall).order_by('-detected_at')[:6]) if can_control else []
+    is_admin = request.user.role == 'Admin'
+    recent_commands = list(DeviceCommand.objects.filter(device__hall=hall).select_related('device', 'issued_by').order_by('-created_at')[:10]) if (can_control and is_admin) else []
+    if is_admin:
+        recent_alerts = list(IoTAlert.objects.filter(hall=hall).order_by('-detected_at')[:6])
+    elif can_control and active_host_booking:
+        recent_alerts = list(
+            IoTAlert.objects.filter(
+                hall=hall,
+                detected_at__gte=active_host_booking.start_at - timedelta(minutes=30),
+                detected_at__lte=active_host_booking.end_at,
+            ).order_by('-detected_at')[:6]
+        )
+    else:
+        recent_alerts = []
     recent_occupancy = OccupancyEvent.objects.filter(hall=hall).select_related('person')[:8] if can_control else []
 
     if is_json:
@@ -1010,10 +1024,10 @@ def iot_hall_detail(request, hall_id):
                 'temperature': live['temperature'],
                 'humidity': live['humidity'],
                 'fire_detected': bool(live['fire_detected']) if live['fire_detected'] is not None else False,
-                'occupancy': live['occupancy'] if live['occupancy'] is not None else 0,
+                'occupancy': live['occupancy'],
             },
-            'light_level': json_light_level or 0,
-            'fan_level': json_fan_level or 0,
+            'light_level': json_light_level,
+            'fan_level': json_fan_level,
             'commands': [
                 {
                     'id': cmd.id,
@@ -1044,6 +1058,8 @@ def iot_hall_detail(request, hall_id):
                     'host': getattr(b.user, 'fullname', '') or b.user.username,
                     'start_at': timezone.localtime(b.start_at).strftime('%H:%M %d/%m'),
                     'end_at': timezone.localtime(b.end_at).strftime('%H:%M %d/%m'),
+                    'start_iso': timezone.localtime(b.start_at).isoformat(),
+                    'end_iso': timezone.localtime(b.end_at).isoformat(),
                 }
                 for b in hall_approved_bookings
             ],

@@ -666,9 +666,25 @@ class ApiService {
     }
   }
 
-  /// Triggers IoT Door Relay unlock
-  Future<Map<String, dynamic>> triggerDoorUnlock(int hallId) async {
-    return sendIoTCommand(hallId, 'open_door');
+  /// Cancels a booking (`POST /bookings/{bookingId}/cancel/`)
+  Future<Map<String, dynamic>> cancelBooking(int bookingId) async {
+    final uri = Uri.parse('$_baseUrl/bookings/$bookingId/cancel/');
+    try {
+      final headers = _buildHeaders();
+      headers['Accept'] = 'application/json';
+      final res = await _client.post(uri, headers: headers).timeout(const Duration(seconds: 8));
+      if (res.statusCode == 200) {
+        return jsonDecode(res.body);
+      }
+      try {
+        final decoded = jsonDecode(res.body);
+        return {'ok': false, 'error': decoded['error'] ?? 'Lỗi hủy lịch (${res.statusCode})'};
+      } catch (_) {
+        return {'ok': false, 'error': 'Lỗi hủy lịch (${res.statusCode})'};
+      }
+    } catch (e) {
+      return {'ok': false, 'error': 'Lỗi kết nối: $e'};
+    }
   }
 
   /// Fetches hall details, equipments, schedule and sensor readings (`/halls/{hallId}/`)

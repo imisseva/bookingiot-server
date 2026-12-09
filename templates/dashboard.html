@@ -243,7 +243,6 @@
                             <th scope="col" class="ps-4">Cuộc họp</th>
                             <th scope="col">Phòng họp</th>
                             <th scope="col">Khung giờ</th>
-                            <th scope="col" class="text-center">Xung đột</th>
                             <th scope="col" class="text-center">Trạng thái</th>
                             <th scope="col" class="text-end pe-4">Thao tác</th>
                         </tr>
@@ -263,19 +262,16 @@
                                 <div class="small text-muted" style="font-size: 0.75rem;">đến {{ mb.end_at|date:"H:i d/m" }}</div>
                             </td>
                             <td class="text-center">
-                                {% if mb.conflict %}
-                                <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Trùng lịch</span>
-                                {% else %}
-                                <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Hợp lệ</span>
-                                {% endif %}
-                            </td>
-                            <td class="text-center">
                                 {% if mb.status == 'Duyệt' %}
                                 <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đã duyệt</span>
                                 {% elif mb.status == 'Từ Chối' %}
                                 <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Từ chối</span>
+                                {% elif mb.status == 'Đã Hủy' %}
+                                <span class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Đã hủy</span>
+                                {% elif mb.has_approved_conflict %}
+                                <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Trùng lịch</span>
                                 {% else %}
-                                <span class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Chờ duyệt</span>
+                                <span class="status-pill status-pill-warning"><span class="status-pill-dot"></span>Chờ duyệt</span>
                                 {% endif %}
                             </td>
                             <td class="text-end pe-4">
@@ -292,7 +288,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="text-center py-5 text-muted small">
+                            <td colspan="5" class="text-center py-5 text-muted small">
                                 <div class="mb-2">Bạn chưa đăng ký cuộc họp nào.</div>
                                 <a href="{% url 'booking_create' %}" class="btn btn-primary btn-sm">Đăng ký phòng họp</a>
                             </td>
@@ -357,7 +353,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="text-center py-5 text-muted small">
+                            <td colspan="5" class="text-center py-5 text-muted small">
                                 Hiện không có lời mời họp nào đang chờ xử lý.
                             </td>
                         </tr>
@@ -417,7 +413,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="text-center py-5 text-muted small">
+                            <td colspan="5" class="text-center py-5 text-muted small">
                                 Chưa có cuộc họp nào được phê duyệt trên hệ thống.
                             </td>
                         </tr>

@@ -104,20 +104,23 @@ def mobile_data_view(request):
             })
 
         is_currently_running = active_meeting_obj.start_at <= now <= active_meeting_obj.end_at
-        latest_reading = active_meeting_obj.hall.sensor_readings.order_by('-created_at').first()
+        node_online = bool(getattr(getattr(active_meeting_obj.hall, 'node', None), 'is_online', False))
+        latest_reading = active_meeting_obj.hall.sensor_readings.order_by('-created_at').first() if node_online else None
         sensor_data = {
-            'temperature': latest_reading.temperature if latest_reading else 26.0,
-            'humidity': latest_reading.humidity if latest_reading else 60.0,
+            'temperature': latest_reading.temperature if latest_reading else None,
+            'humidity': latest_reading.humidity if latest_reading else None,
             'fire_detected': latest_reading.fire_detected if latest_reading else False,
-            'occupancy': latest_reading.occupancy if latest_reading else 0,
+            'occupancy': latest_reading.occupancy if latest_reading else None,
         }
 
-        light_dev = active_meeting_obj.hall.iot_devices.filter(code='light').first()
-        fan_dev = active_meeting_obj.hall.iot_devices.filter(code='fan').first()
-        light_level = (light_dev.state or {}).get('level') if (light_dev and light_dev.state) else ((light_dev.desired_state or {}).get('level') if light_dev else 0)
-        fan_level = (fan_dev.state or {}).get('level') if (fan_dev and fan_dev.state) else ((fan_dev.desired_state or {}).get('level') if fan_dev else 0)
-        if light_level is None: light_level = 0
-        if fan_level is None: fan_level = 0
+        if node_online:
+            light_dev = active_meeting_obj.hall.iot_devices.filter(code='light').first()
+            fan_dev = active_meeting_obj.hall.iot_devices.filter(code='fan').first()
+            light_level = (light_dev.state or {}).get('level') if (light_dev and light_dev.state) else None
+            fan_level = (fan_dev.state or {}).get('level') if (fan_dev and fan_dev.state) else None
+        else:
+            light_level = None
+            fan_level = None
 
         active_meeting_data = {
             'id': active_meeting_obj.id,
@@ -129,8 +132,9 @@ def mobile_data_view(request):
             'status': 'Đang diễn ra' if is_currently_running else 'Sắp diễn ra',
             'is_host': is_host_or_admin,
             'can_control': can_control,
-            'light_level': int(light_level),
-            'fan_level': int(fan_level),
+            'node_online': node_online,
+            'light_level': int(light_level) if light_level is not None else None,
+            'fan_level': int(fan_level) if fan_level is not None else None,
             'participants': participants_data,
             'sensors': sensor_data,
         }
@@ -159,23 +163,45 @@ def mobile_data_view(request):
         })
 
     # 4. MY BOOKINGS (Lịch đặt phòng của tài khoản)
-    my_bookings_qs = (
+    my_bookings_qs = list(
         Booking.objects.filter(user=user)
         .select_related('hall')
         .prefetch_related('participants')
         .order_by('-start_at')
     )
+    pending_list = [b for b in my_bookings_qs if b.status == 'Chưa Duyệt']
+    approved_ranges = []
+    if pending_list:
+        approved_ranges = list(
+            Booking.objects.filter(
+                hall_id__in={b.hall_id for b in pending_list},
+                status='Duyệt',
+                start_at__lt=max(b.end_at for b in pending_list),
+                end_at__gt=min(b.start_at for b in pending_list),
+            ).values('hall_id', 'start_at', 'end_at')
+        )
     my_bookings_data = []
     for b in my_bookings_qs:
+        has_approved_conflict = (
+            b.status == 'Chưa Duyệt'
+            and any(
+                a['hall_id'] == b.hall_id and a['start_at'] < b.end_at and a['end_at'] > b.start_at
+                for a in approved_ranges
+            )
+        )
         my_bookings_data.append({
             'id': b.id,
+            'hall_id': b.hall_id,
             'title': b.title,
             'hall_name': b.hall.name,
+            'hall_location': b.hall.location or 'Tòa nhà chính',
             'start_at': timezone.localtime(b.start_at).strftime('%H:%M %d/%m'),
             'end_at': timezone.localtime(b.end_at).strftime('%H:%M %d/%m'),
+            'can_cancel': b.status in ('Chưa Duyệt', 'Duyệt') and b.end_at > now,
             'status': b.status,
-            'conflict': bool(b.conflict),
+            'conflict': has_approved_conflict,
             'participants_count': b.participants.count(),
+            'attendee': b.attendee,
             'content': b.content or '',
             'requirement': b.requirement or '',
             'late_grace_minutes': b.late_grace_minutes,

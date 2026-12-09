@@ -41,6 +41,7 @@ class HallDetailSheet extends StatefulWidget {
 class _HallDetailSheetState extends State<HallDetailSheet> {
   bool _isLoading = true;
   HallDetailModel? _detail;
+  String _scheduleFilter = 'week'; // 'day' | 'week' | 'all'
 
   @override
   void initState() {
@@ -181,47 +182,6 @@ class _HallDetailSheetState extends State<HallDetailSheet> {
                       ),
                       const SizedBox(height: 16),
 
-                      // IoT Telemetry strip (Real Sensor Data)
-                      if (_detail != null) ...[
-                        const Text(
-                          'Dữ liệu cảm biến thời gian thực',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textMain),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            _buildSensorBox(
-                              icon: Icons.thermostat,
-                              iconColor: const Color(0xFFEF4444),
-                              title: 'Nhiệt độ',
-                              value: '${_detail!.sensors.temperature}°C',
-                            ),
-                            const SizedBox(width: 8),
-                            _buildSensorBox(
-                              icon: Icons.water_drop_outlined,
-                              iconColor: const Color(0xFF0284C7),
-                              title: 'Độ ẩm',
-                              value: '${_detail!.sensors.humidity}%',
-                            ),
-                            const SizedBox(width: 8),
-                            _buildSensorBox(
-                              icon: _detail!.sensors.fireDetected ? Icons.local_fire_department : Icons.shield_outlined,
-                              iconColor: _detail!.sensors.fireDetected ? AppColors.danger : AppColors.accent,
-                              title: 'Báo cháy',
-                              value: _detail!.sensors.fireDetected ? 'CẢNH BÁO' : 'An toàn',
-                            ),
-                            const SizedBox(width: 8),
-                            _buildSensorBox(
-                              icon: Icons.group_outlined,
-                              iconColor: const Color(0xFF8B5CF6),
-                              title: 'Hiện tại',
-                              value: '${_detail!.sensors.occupancy} người',
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                      ],
-
                       // Equipments List
                       const Text(
                         'Trang thiết bị phòng họp',
@@ -275,69 +235,89 @@ class _HallDetailSheetState extends State<HallDetailSheet> {
                         ),
                       const SizedBox(height: 20),
 
-                      // Schedule (Lịch đã đặt)
-                      const Text(
-                        'Lịch đã đặt trước của phòng',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textMain),
+                      // Schedule (Lịch đã đặt hiện tại & tương lai, lọc theo Ngày / Tuần / Tất cả)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Lịch đã đặt của phòng',
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textMain),
+                          ),
+                          Wrap(
+                            spacing: 6,
+                            children: [
+                              _buildScheduleFilterChip('Hôm nay', 'day'),
+                              _buildScheduleFilterChip('Tuần này', 'week'),
+                              _buildScheduleFilterChip('Tất cả', 'all'),
+                            ],
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Kiểm tra các khung giờ đã có cuộc họp để tránh trùng lịch:',
+                        'Chỉ hiển thị các lịch từ thời điểm hiện tại trở về sau:',
                         style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                       ),
                       const SizedBox(height: 10),
-                      if (_detail?.schedule.isEmpty ?? true)
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: AppColors.subtle,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Text(
-                            'Phòng đang trống lịch trong các ngày tới, bạn có thể tự do đặt phòng.',
-                            style: TextStyle(fontSize: 13, color: AppColors.textMuted),
-                          ),
-                        )
-                      else
-                        ..._detail!.schedule.map((b) => Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: AppColors.card,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                      Builder(builder: (context) {
+                        final filteredSchedule = _getFilteredSchedule();
+                        if (filteredSchedule.isEmpty) {
+                          return Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: AppColors.subtle,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Text(
+                              'Phòng đang trống lịch trong khoảng thời gian đã chọn.',
+                              style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+                            ),
+                          );
+                        }
+                        return Column(
+                          children: filteredSchedule
+                              .map((b) => Container(
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.card,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: AppColors.border),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Text(
-                                          b.title,
-                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textMain),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                b.title,
+                                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textMain),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              Text('Chủ trì: ${b.host}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                            ],
+                                          ),
                                         ),
-                                        Text('Chủ trì: ${b.host}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFEFF6FF),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            '${b.startAt} - ${b.endAt}',
+                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                                          ),
+                                        ),
                                       ],
                                     ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFEFF6FF),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      '${b.startAt} - ${b.endAt}',
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )),
+                                  ))
+                              .toList(),
+                        );
+                      }),
                     ],
                   ),
           ),
@@ -382,34 +362,46 @@ class _HallDetailSheetState extends State<HallDetailSheet> {
     );
   }
 
-  Widget _buildSensorBox({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String value,
-  }) {
-    return Expanded(
+  List<CalendarBookingModel> _getFilteredSchedule() {
+    final all = _detail?.schedule ?? [];
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final tomorrowStart = todayStart.add(const Duration(days: 1));
+    final weekEnd = todayStart.add(const Duration(days: 7));
+
+    return all.where((b) {
+      final end = b.endIso;
+      if (end != null && end.isBefore(now)) return false;
+      final start = b.startIso ?? b.startDate;
+      if (start == null) return true;
+      if (_scheduleFilter == 'day') {
+        return !start.isBefore(todayStart) && start.isBefore(tomorrowStart);
+      }
+      if (_scheduleFilter == 'week') {
+        return !start.isBefore(todayStart) && start.isBefore(weekEnd);
+      }
+      return true;
+    }).toList();
+  }
+
+  Widget _buildScheduleFilterChip(String label, String value) {
+    final selected = _scheduleFilter == value;
+    return GestureDetector(
+      onTap: () => setState(() => _scheduleFilter = value),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: AppColors.subtle,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
+          color: selected ? AppColors.primary : AppColors.subtle,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: selected ? AppColors.primary : AppColors.border),
         ),
-        child: Column(
-          children: [
-            Icon(icon, size: 18, color: iconColor),
-            const SizedBox(height: 4),
-            Text(title, style: const TextStyle(fontSize: 10, color: AppColors.textSubtle)),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textMain),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: selected ? AppColors.primaryText : AppColors.textMuted,
+          ),
         ),
       ),
     );

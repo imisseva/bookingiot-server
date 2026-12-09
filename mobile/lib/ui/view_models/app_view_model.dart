@@ -165,39 +165,12 @@ class AppViewModel extends ChangeNotifier {
     });
   }
 
-  Future<bool> triggerDoorRelay() async {
-    if (_isDoorUnlocked) return false;
-    final hallId = _activeMeeting?.hallId;
-    if (hallId == null || !(_activeMeeting?.canControl ?? false)) {
-      _errorMessage = 'Bạn không có quyền điều khiển chốt cửa phòng này';
-      notifyListeners();
-      return false;
+  Future<Map<String, dynamic>> cancelBooking(int bookingId) async {
+    final res = await _apiService.cancelBooking(bookingId);
+    if (res['ok'] == true || res['success'] == true) {
+      await refreshData(silent: true);
     }
-
-    final res = await _apiService.triggerDoorUnlock(hallId);
-    if (res['ok'] == true) {
-      _isDoorUnlocked = true;
-      _doorSecondsRemaining = 5;
-      notifyListeners();
-
-      _doorTimer?.cancel();
-      _doorTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (_doorSecondsRemaining > 1) {
-          _doorSecondsRemaining--;
-          notifyListeners();
-        } else {
-          _isDoorUnlocked = false;
-          _doorSecondsRemaining = 0;
-          timer.cancel();
-          notifyListeners();
-        }
-      });
-      return true;
-    } else {
-      _errorMessage = res['error'] ?? res['message'] ?? 'Không thể mở cửa';
-      notifyListeners();
-      return false;
-    }
+    return res;
   }
 
   Future<void> refreshData({bool silent = false}) async {
@@ -233,9 +206,9 @@ class AppViewModel extends ChangeNotifier {
         }
         if (data['active_meeting'] is Map<String, dynamic>) {
           _activeMeeting = ActiveMeetingModel.fromJson(data['active_meeting']);
-          _confirmedLightPwm = _activeMeeting!.lightLevel.toDouble();
+          _confirmedLightPwm = (_activeMeeting!.lightLevel ?? 0).toDouble();
           _lightPwm = _confirmedLightPwm;
-          _confirmedFanPwm = _activeMeeting!.fanLevel.toDouble();
+          _confirmedFanPwm = (_activeMeeting!.fanLevel ?? 0).toDouble();
           _fanPwm = _confirmedFanPwm;
         } else {
           _activeMeeting = null;

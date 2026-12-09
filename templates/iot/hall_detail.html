@@ -1,4 +1,4 @@
-﻿{% extends 'base.html' %}
+{% extends 'base.html' %}
 {% load static %}
 
 {% block title %}Phòng họp {{ hall.name }} - SpaceBook IoT{% endblock %}
@@ -443,6 +443,7 @@
                 </summary>
 
                 <div class="mt-4 pt-3 border-top">
+                    {% if request.user.role == 'Admin' %}
                     <!-- Lịch sử lệnh MQTT -->
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <h3 class="fw-medium mb-0 text-dark" style="font-size: 14px;">Nhật ký lệnh điều khiển</h3>
@@ -487,6 +488,7 @@
                             </tbody>
                         </table>
                     </div>
+                    {% endif %}
 
                     <!-- Nhật ký Vào/Ra từ Cảm biến Hồng ngoại tại Cửa -->
                     <div class="d-flex justify-content-between align-items-center mb-2 pt-3 border-top">
