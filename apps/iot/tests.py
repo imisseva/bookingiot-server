@@ -118,19 +118,56 @@ class SmartMeetingRoomProtocolV2Tests(TestCase):
 
         self.hall.refresh_from_db()
         self.assertIsNotNone(self.hall.empty_since)
-        self.hall.empty_since = timezone.now() - timedelta(minutes=4)
+        self.hall.empty_since = timezone.now() - timedelta(seconds=30)
         self.hall.save(update_fields=['empty_since'])
         evaluate_hall_automation(self.hall, current_temp=29.3)
         light.refresh_from_db()
         self.assertEqual(light.state['level'], 100)
         self.assertEqual(mock_mqtt.call_count, 1)
 
-        self.hall.empty_since = timezone.now() - timedelta(minutes=6)
+        self.hall.empty_since = timezone.now() - timedelta(seconds=65)
         self.hall.save(update_fields=['empty_since'])
         evaluate_hall_automation(self.hall, current_temp=29.3)
         light.refresh_from_db()
         self.assertEqual(light.state['level'], 0)
         self.assertEqual(mock_mqtt.call_count, 2)
+
+    @patch('apps.iot.automation.push_websocket_group')
+    @patch('apps.iot.automation.publish_mqtt')
+    def test_entry_only_turns_on_light_if_off_and_never_touches_fan(self, mock_mqtt, _ws):
+        from apps.iot.automation import handle_person_entered
+        light = IoTDevice.objects.get(hall=self.hall, code='light')
+        fan = IoTDevice.objects.get(hall=self.hall, code='fan')
+        light.state = {'level': 50}
+        light.save(update_fields=['state'])
+        fan.state = {'level': 40}
+        fan.save(update_fields=['state'])
+
+        # Light already ON -> entry does not send command; fan untouched
+        actions = handle_person_entered(self.hall)
+        self.assertEqual(actions, [])
+        self.assertEqual(mock_mqtt.call_count, 0)
+        light.refresh_from_db()
+        fan.refresh_from_db()
+        self.assertEqual(light.state['level'], 50)
+        self.assertEqual(fan.state['level'], 40)
+
+        # Sensor update while occupied -> no auto light/fan adjustments
+        res = evaluate_hall_automation(self.hall, current_temp=35.0)
+        self.assertEqual(res['actions'], [])
+        self.assertEqual(mock_mqtt.call_count, 0)
+
+        # Empty room >= 1 min -> turns off light only, fan stays untouched
+        self.hall.occupancy = 0
+        self.hall.empty_since = timezone.now() - timedelta(seconds=65)
+        self.hall.save(update_fields=['occupancy', 'empty_since'])
+        res_empty = evaluate_hall_automation(self.hall, current_temp=35.0)
+        self.assertEqual(res_empty['actions'], ['Tắt Đèn PWM (0%)'])
+        light.refresh_from_db()
+        fan.refresh_from_db()
+        self.assertEqual(light.state['level'], 0)
+        self.assertEqual(fan.state['level'], 40)
+        self.assertEqual(mock_mqtt.call_count, 1)
 
     def test_v2_recognition_does_not_increment_occupancy_until_ir_mqtt(self):
         with patch('apps.iot.views.extract_single_embedding', return_value=self.member_vec), \
@@ -200,7 +237,7 @@ class SmartMeetingRoomProtocolV2Tests(TestCase):
         light = IoTDevice.objects.get(hall=self.hall, code='light')
         fan = IoTDevice.objects.get(hall=self.hall, code='fan')
         self.assertGreater(light.state.get('level', 0), 0)
-        self.assertGreater(fan.state.get('level', 0), 0)
+        self.assertEqual(fan.state.get('level', 0), 0)
 
         log = AttendanceLog.objects.get(booking=self.booking, user=self.member)
         self.assertIsNotNone(log.check_in_at)
@@ -221,7 +258,7 @@ class SmartMeetingRoomProtocolV2Tests(TestCase):
         light.refresh_from_db()
         fan.refresh_from_db()
         self.assertGreater(light.state.get('level'), 0)
-        self.assertGreater(fan.state.get('level'), 0)
+        self.assertEqual(fan.state.get('level', 0), 0)
         self.hall.refresh_from_db()
         self.assertIsNotNone(self.hall.empty_since)
 

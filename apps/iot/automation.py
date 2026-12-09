@@ -303,60 +303,29 @@ def _voice_override_active(device):
 
 def evaluate_hall_automation(hall, current_temp=None):
     """
-    Bộ máy Tự động hóa IoT phía Backend (Automation Engine v2.0):
-    - Nếu phòng không còn người (occupancy == 0): tự động đưa Đèn PWM -> 0% và Quạt PWM -> 0%.
-    - Nếu phòng có người (occupancy > 0): tự động điều chỉnh Đèn PWM (70%/100%) và Quạt PWM theo sĩ số + nhiệt độ.
+    Chỉ giữ lại cơ chế tự động tắt đèn khi phòng trống >= 1 phút:
+    - Khi phòng có người (occupancy > 0): không tự động chỉnh đèn hay quạt.
+    - Khi phòng trống (occupancy == 0) đủ thời gian chờ (mặc định 1 phút):
+      nếu đèn vẫn đang bật (level > 0) thì gửi lệnh tắt đèn (0%). Quạt giữ nguyên.
     """
     if not hall_supports_iot(hall):
         return {'executed': False, 'reason': 'Phòng không lắp đặt bộ điều khiển IoT', 'actions': []}
 
-    _, config = ensure_hall_iot_setup(hall)
-
-    if not hall.auto_mode:
-        return {'executed': False, 'reason': 'Chế độ tự động (Auto Mode) đang tắt', 'actions': []}
-
-    if current_temp is None:
-        dht_dev = hall.iot_devices.filter(code='dht_sensor').first()
-        if dht_dev and isinstance(dht_dev.state, dict) and dht_dev.state.get('temperature') is not None:
-            current_temp = float(dht_dev.state['temperature'])
-        else:
-            latest_reading = hall.sensor_readings.first()
-            current_temp = float(latest_reading.temperature) if latest_reading else config.temp_threshold
-
-    devices = {d.code: d for d in hall.iot_devices.all()}
-    light_dev = devices.get('light')
-    fan_dev = devices.get('fan')
+    ensure_hall_iot_setup_if_needed(hall)
     actions_taken = []
 
     if hall.occupancy <= 0:
         if hall.empty_since is None:
             hall.empty_since = timezone.now()
             hall.save(update_fields=['empty_since'])
-        elapsed = (timezone.now() - hall.empty_since).total_seconds() / 60.0
-        should_turn_off = elapsed >= max(0, settings.IOT_EMPTY_ROOM_TIMEOUT_MINUTES)
+        elapsed_seconds = (timezone.now() - hall.empty_since).total_seconds()
+        timeout_seconds = max(0, int(getattr(settings, 'IOT_EMPTY_ROOM_TIMEOUT_MINUTES', 1))) * 60
 
-        if should_turn_off:
+        if elapsed_seconds >= timeout_seconds:
+            light_dev = hall.iot_devices.filter(code='light').first()
             if light_dev and int((light_dev.state or {}).get('level', 0)) > 0:
                 send_device_command(light_dev, 'set_level', {'value': 0}, source='AUTO')
                 actions_taken.append("Tắt Đèn PWM (0%)")
-
-            if fan_dev and int((fan_dev.state or {}).get('level', 0)) > 0:
-                send_device_command(fan_dev, 'set_level', {'value': 0}, source='AUTO')
-                actions_taken.append("Tắt Quạt DC (0%)")
-    else:
-        if light_dev and not _voice_override_active(light_dev):
-            target_light = calculate_auto_light_level(hall.occupancy, hall.capacity)
-            current_light = int((light_dev.state or {}).get('level', 0))
-            if current_light != target_light:
-                send_device_command(light_dev, 'set_level', {'value': target_light}, source='AUTO')
-                actions_taken.append(f"Đèn PWM -> {target_light}%")
-
-        if fan_dev and not _voice_override_active(fan_dev):
-            target_speed = calculate_auto_fan_speed(hall.occupancy, current_temp, config)
-            current_speed = int((fan_dev.state or {}).get('level', 0))
-            if abs(target_speed - current_speed) >= 5 or (current_speed == 0 and target_speed > 0):
-                send_device_command(fan_dev, 'set_level', {'value': target_speed}, source='AUTO')
-                actions_taken.append(f"Quạt DC -> {target_speed}%")
 
     return {
         'executed': True,
@@ -429,8 +398,13 @@ def handle_person_entered(hall, matched_user=None, source='infrared_sequence_con
     hall.empty_since = None
     hall.save(update_fields=['occupancy', 'last_occupied_at', 'empty_since'])
 
-    auto_res = evaluate_hall_automation(hall)
-    actions = auto_res.get('actions', [])
+    # Chỉ kiểm tra đèn khi có người bước vào: nếu đèn chưa bật thì gửi lệnh bật
+    actions = []
+    if hall_supports_iot(hall):
+        light_dev = hall.iot_devices.filter(code='light').first()
+        if light_dev and int((light_dev.state or {}).get('level', 0)) <= 0:
+            send_device_command(light_dev, 'set_level', {'value': 100}, source='AUTO')
+            actions.append("Bật Đèn PWM (100%)")
 
     if matched_user:
         ws_payload = {
