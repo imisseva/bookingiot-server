@@ -247,22 +247,36 @@ def notify_booking_created(booking, is_conflicted=False):
         'message': f"Đơn đặt phòng mới #{booking.id} từ {creator_name} ({hall_name})"
     }
 
-    first_admin = admins.first()
-    enqueue_notification(
-        recipient_user=first_admin,
-        recipient_email=first_admin.email if first_admin else '',
-        subject=admin_subject,
-        message=admin_message,
-        notification_type='BOOKING_CREATED',
-        action_url='/admin/bookings/',
-        websocket_target_group='admin_notifications',
-        websocket_payload=ws_payload
-    )
+    admins = list(Account.objects.filter(role='Admin', is_active=True).exclude(id=booking.user.id))
+    if not admins:
+        enqueue_notification(
+            recipient_user=None,
+            recipient_email='',
+            subject=admin_subject,
+            message=admin_message,
+            notification_type='BOOKING_CREATED',
+            action_url='/admin/bookings/',
+            websocket_target_group='admin_notifications',
+            websocket_payload=ws_payload
+        )
+        return
+
+    for idx, admin_user in enumerate(admins):
+        enqueue_notification(
+            recipient_user=admin_user,
+            recipient_email=admin_user.email or '',
+            subject=admin_subject,
+            message=admin_message,
+            notification_type='BOOKING_CREATED',
+            action_url='/admin/bookings/',
+            websocket_target_group='admin_notifications' if idx == 0 else None,
+            websocket_payload=ws_payload if idx == 0 else None,
+        )
 
 
 def notify_booking_status_updated(booking, old_status, new_status):
     """
-    Khi Admin duyệt / từ chối / dự bị:
+    Khi Admin duyệt / từ chối:
     - Nếu 'Duyệt': Gửi Email + WebSocket báo cho Người chủ trì (Host) biết đã được cấp quyền
       Thêm thành viên vào phòng họp và Quản lý thiết bị IoT theo khung giờ đã chọn!
     """
@@ -273,7 +287,6 @@ def notify_booking_status_updated(booking, old_status, new_status):
 
     type_mapping = {
         'Duyệt': 'BOOKING_APPROVED',
-        'Dự bị': 'BOOKING_RESERVED',
         'Từ Chối': 'BOOKING_REJECTED',
     }
     notification_type = type_mapping.get(new_status, 'GENERAL')

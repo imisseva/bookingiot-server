@@ -10,7 +10,6 @@ class Booking(models.Model):
     STATUS_CHOICES = (
         ('Chưa Duyệt', 'Chưa Duyệt'),
         ('Duyệt', 'Duyệt'),
-        ('Dự bị', 'Dự bị'),
         ('Từ Chối', 'Từ Chối'),
         ('Đã Hủy', 'Đã Hủy'),
     )

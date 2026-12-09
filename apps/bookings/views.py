@@ -10,7 +10,7 @@ from apps.accounts.models import Account
 from apps.accounts.decorators import admin_required
 from .models import Booking, MeetingParticipant, AttendanceLog
 from .services import slot_availability, recalculate_all_conflicts
-from .services import notify_displaced_bookings
+from .services import notify_displaced_bookings, process_booking_deadlines
 from apps.notifications.services import (
     notify_booking_created,
     notify_booking_status_updated,
@@ -76,6 +76,7 @@ def dashboard_view(request):
 def my_bookings_view(request):
     if request.user.role == 'Admin':
         return redirect('admin_bookings_list')
+    process_booking_deadlines()
 
     my_bookings = list(
         Booking.objects.filter(user=request.user)
@@ -126,6 +127,7 @@ def invitations_view(request):
 
 @login_required
 def calendar_view(request):
+    process_booking_deadlines()
     halls = list(Hall.objects.all().order_by('name'))
     hall_id = request.GET.get('hall_id')
 
@@ -162,12 +164,12 @@ def calendar_view(request):
 
 
 def _load_admin_conflicts(rows):
-    active = [row for row in rows if row.status in ('Chưa Duyệt', 'Dự bị', 'Duyệt')]
+    active = [row for row in rows if row.status in ('Chưa Duyệt', 'Duyệt')]
     if not active:
         return
     candidates = Booking.objects.filter(
         hall_id__in={row.hall_id for row in active},
-        status__in=['Chưa Duyệt', 'Dự bị', 'Duyệt'],
+        status__in=['Chưa Duyệt', 'Duyệt'],
         start_at__lt=max(row.end_at for row in active),
         end_at__gt=min(row.start_at for row in active),
     ).only('title', 'hall_id', 'status', 'start_at', 'end_at').order_by('start_at', 'pk')
@@ -190,6 +192,7 @@ def _load_admin_conflicts(rows):
 
 @admin_required
 def admin_dashboard_view(request):
+    process_booking_deadlines()
     """
     Cổng Bảng Điều Khiển Quản Trị Hệ Thống Dành Riêng Cho Admin:
     - Trung tâm phê duyệt đơn mượn phòng (duyệt / từ chối 1 chạm)
@@ -282,7 +285,7 @@ def booking_create(request, booking_id=None):
     existing = None
     if booking_id is not None:
         existing = get_object_or_404(Booking, pk=booking_id, user=request.user)
-        if existing.status not in ('Chưa Duyệt', 'Dự bị'):
+        if existing.status != 'Chưa Duyệt':
             return JsonResponse({'error': 'Yêu cầu này không còn chờ duyệt.'}, status=409)
         if request.method == 'GET':
             draft = {
@@ -373,7 +376,7 @@ def booking_create(request, booking_id=None):
                 list(Hall.objects.select_for_update().filter(pk__in=hall_ids).order_by('pk'))
                 if existing:
                     existing = Booking.objects.select_for_update().get(pk=booking_id, user=request.user)
-                    if existing.status not in ('Chưa Duyệt', 'Dự bị') or existing.hall_id not in hall_ids:
+                    if existing.status != 'Chưa Duyệt' or existing.hall_id not in hall_ids:
                         return JsonResponse({'error': 'Yêu cầu vừa thay đổi. Vui lòng mở lại.'}, status=409)
                 availability = slot_availability(hall_id, start_at, end_at, booking_id)
                 if availability['state'] == 'booked':
@@ -441,6 +444,7 @@ def booking_create(request, booking_id=None):
 @admin_required
 def admin_booking_list(request):
     from django.core.paginator import Paginator
+    process_booking_deadlines()
     status_filter = request.GET.get('status', '')
     hall_filter = request.GET.get('hall_id', '')
 
@@ -472,7 +476,7 @@ def admin_booking_list(request):
         'halls': halls,
         'current_status': status_filter,
         'current_hall': hall_filter,
-        'status_choices': ['Chưa Duyệt', 'Duyệt', 'Dự bị', 'Từ Chối', 'Đã Hủy']
+        'status_choices': ['Chưa Duyệt', 'Duyệt', 'Từ Chối', 'Đã Hủy']
     })
 
 
@@ -489,7 +493,7 @@ def admin_booking_update_status(request, booking_id):
             return redirect('admin_bookings_list')
         new_status = request.POST.get('status')
 
-        if new_status in ['Duyệt', 'Chưa Duyệt', 'Dự bị', 'Từ Chối', 'Đã Hủy']:
+        if new_status in ['Duyệt', 'Chưa Duyệt', 'Từ Chối', 'Đã Hủy']:
             if new_status == 'Duyệt':
                 # Chặn tuyệt đối nếu đã có cuộc họp khác được Duyệt tại cùng phòng và trùng khung giờ
                 conflicting_approved = Booking.objects.filter(
@@ -533,8 +537,9 @@ def admin_booking_update_status(request, booking_id):
                     }
                 )
 
+            displaced = []
             if new_status == 'Duyệt' and old_status != new_status:
-                notify_displaced_bookings(booking)
+                displaced = notify_displaced_bookings(booking)
             recalculate_all_conflicts([booking.hall_id])
 
             transaction.on_commit(lambda: notify_booking_status_updated(booking, old_status, new_status), robust=True)
@@ -543,6 +548,15 @@ def admin_booking_update_status(request, booking_id):
                 request,
                 f'Đã cập nhật trạng thái cuộc họp "{booking.title}" thành "{new_status}" và gửi thông báo cho người chủ trì!'
             )
+            if displaced:
+                conflict_names = ', '.join(
+                    f'#{c.id} "{c.title}" ({c.user.fullname}, {timezone.localtime(c.start_at):%H:%M}–{timezone.localtime(c.end_at):%H:%M})'
+                    for c in displaced
+                )
+                messages.warning(
+                    request,
+                    f'Lưu ý: Có {len(displaced)} lịch chờ bị trùng giờ với lịch vừa duyệt (đã gửi thông báo đổi giờ cho người đặt): {conflict_names}.'
+                )
         else:
             messages.error(request, 'Trạng thái không hợp lệ.')
 

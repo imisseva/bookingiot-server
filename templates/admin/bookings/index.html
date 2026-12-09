@@ -88,8 +88,6 @@
                     <td class="text-center nowrap">
                         {% if booking.status == 'Duyệt' %}
                         <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đã duyệt</span>
-                        {% elif booking.status == 'Dự bị' %}
-                        <span class="status-pill status-pill-warning"><span class="status-pill-dot"></span>Dự bị</span>
                         {% elif booking.status == 'Từ Chối' %}
                         <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Từ chối</span>
                         {% else %}
@@ -104,14 +102,6 @@
                                 <input type="hidden" name="status" value="Duyệt">
                                 <button type="submit" {% if booking.approved_overlaps %}disabled{% endif %} class="btn btn-sm {% if booking.status == 'Duyệt' %}btn-primary{% else %}btn-outline-secondary{% endif %}" title="Duyệt">
                                     Duyệt
-                                </button>
-                            </form>
-                            <!-- Dự bị -->
-                            <form method="post" action="{% url 'admin_booking_update_status' booking.id %}" class="d-inline m-0">
-                                {% csrf_token %}
-                                <input type="hidden" name="status" value="Dự bị">
-                                <button type="submit" class="btn btn-sm {% if booking.status == 'Dự bị' %}btn-primary{% else %}btn-outline-secondary{% endif %}" title="Xếp dự bị">
-                                    Dự bị
                                 </button>
                             </form>
                             <!-- Từ Chối -->

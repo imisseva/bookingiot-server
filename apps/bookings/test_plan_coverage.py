@@ -152,3 +152,85 @@ class BookingsUnitAndIntegrationTests(TestCase):
         self.assertEqual(res_xls.status_code, 200)
         self.assertIn('spreadsheetml.sheet', res_xls['Content-Type'])
         self.assertGreater(len(res_xls.content), 100)
+
+    def test_standby_status_removed(self):
+        self.assertNotIn(('Dự bị', 'Dự bị'), Booking.STATUS_CHOICES)
+        b = Booking.objects.create(
+            user=self.host,
+            hall=self.hall1,
+            title='Standby Removed Test',
+            start_at=self.base,
+            end_at=self.base + timedelta(hours=2),
+            status='Chưa Duyệt',
+        )
+        self.client.force_login(self.admin)
+        self.client.post(reverse('admin_booking_update_status', args=[b.id]), {'status': 'Dự bị'})
+        b.refresh_from_db()
+        self.assertEqual(b.status, 'Chưa Duyệt')
+
+    def test_deadlines_auto_reject_expired_and_alert_upcoming_admin(self):
+        from apps.bookings.services import process_booking_deadlines
+        now = timezone.now()
+        expired = Booking.objects.create(
+            user=self.host,
+            hall=self.hall1,
+            title='Expired Pending',
+            start_at=now - timedelta(hours=3),
+            end_at=now - timedelta(hours=1),
+            status='Chưa Duyệt',
+            conflict=True,
+        )
+        upcoming = Booking.objects.create(
+            user=self.host,
+            hall=self.hall1,
+            title='Upcoming Pending',
+            start_at=now + timedelta(minutes=15),
+            end_at=now + timedelta(hours=1),
+            status='Chưa Duyệt',
+        )
+
+        res1 = process_booking_deadlines(now=now)
+        self.assertEqual(res1['expired_count'], 1)
+        self.assertEqual(res1['urgent_count'], 1)
+
+        expired.refresh_from_db()
+        self.assertEqual(expired.status, 'Từ Chối')
+        self.assertFalse(expired.conflict)
+
+        urgent_qs = NotificationQueue.objects.filter(
+            recipient=self.admin,
+            action_url=f'/admin/bookings/?urgent={upcoming.id}',
+        )
+        self.assertEqual(urgent_qs.count(), 1)
+
+        # Calling again does not duplicate urgent notification
+        res2 = process_booking_deadlines(now=now)
+        self.assertEqual(res2['urgent_count'], 0)
+        self.assertEqual(urgent_qs.count(), 1)
+
+    def test_approve_booking_notifies_admin_about_overlapping_bookings(self):
+        b1 = Booking.objects.create(
+            user=self.host,
+            hall=self.hall1,
+            title='Approved Meeting',
+            start_at=self.base,
+            end_at=self.base + timedelta(hours=2),
+            status='Chưa Duyệt',
+        )
+        b2 = Booking.objects.create(
+            user=self.guest,
+            hall=self.hall1,
+            title='Overlapping Waiting',
+            start_at=self.base,
+            end_at=self.base + timedelta(hours=2),
+            status='Chưa Duyệt',
+        )
+        self.client.force_login(self.admin)
+        res = self.client.post(
+            reverse('admin_booking_update_status', args=[b1.id]),
+            {'status': 'Duyệt'},
+            follow=True,
+        )
+        self.assertEqual(res.status_code, 200)
+        msgs = [str(m) for m in res.context['messages']]
+        self.assertTrue(any(f'#{b2.id}' in m and 'Overlapping Waiting' in m for m in msgs))
