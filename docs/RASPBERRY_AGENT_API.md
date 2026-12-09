@@ -3,7 +3,6 @@
 `BASE_URL` là HTTP(S) URL của Django API, ví dụ `http://192.168.1.10:8001` khi chạy Docker split services. `NODE_API_KEY` là `RaspberryNode.api_key`. Dùng HTTPS khi qua Internet.
 
 ```python
-import base64
 import os
 import requests
 
@@ -14,30 +13,29 @@ AUTH = {"Authorization": f"Bearer {NODE_API_KEY}", "Accept": "application/json"}
 
 Agent API chỉ nhận Bearer token. IoT HTTP nhận Bearer hoặc `X-Node-Key`; dùng Bearer cho thống nhất. `room_id` là string như `"room-01"`; `hall_id` là integer trong DB. Agent tự lấy phòng từ token, nên **không gửi** hai trường đó trong Agent request. JSON dùng UTF-8, boolean là `true`/`false`, thời gian là ISO 8601 UTC.
 
-## 1. Agent: Pi gửi audio hoặc text
+## 1. Agent: Pi gửi text, nhận text
 
 | Method, path | Content-Type | Đầu vào | Đầu ra |
 |---|---|---|---|
-| `POST /api/agent/device/voice/` | `multipart/form-data` | `file`: audio, tối đa 10 MiB | JSON chứa text và MP3 base64 |
 | `POST /api/agent/device/chat/` | `application/json` | `text`: string 1–1500 ký tự | JSON chứa câu trả lời text |
 
-Wake word và ghi âm chạy trên Pi. Endpoint voice thực hiện STT → LangGraph → TTS trên server:
+Wake word, ghi âm, STT và TTS chạy trên Pi. Pi chỉ gửi transcript dạng text lên server. Server chạy LangGraph trong phòng gắn với token rồi trả `reply_text`; Pi dùng text đó để TTS và phát loa. Endpoint audio cũ `/api/agent/device/voice/` không còn được cung cấp. Các endpoint STT/TTS của mobile giữ nguyên.
 
 ```python
-with open("question.wav", "rb") as audio:
-    response = requests.post(
-        f"{BASE_URL}/api/agent/device/voice/",
-        headers=AUTH,
-        files={"file": ("question.wav", audio, "audio/wav")},
-        timeout=300,
-    )
+transcript = "Tắt đèn"  # Kết quả STT chạy trên Pi
+if not transcript.strip():
+    # Pi tự nói: "Tôi không nghe rõ, cậu có thể nói lại được không?"
+    raise ValueError("STT không nhận được nội dung")
+response = requests.post(
+    f"{BASE_URL}/api/agent/device/chat/",
+    headers=AUTH,
+    json={"text": transcript},
+    timeout=120,
+)
 response.raise_for_status()
 result = response.json()
 reply_text: str = result["reply_text"]
-audio_mp3: bytes | None = (
-    base64.b64decode(result["audio_base64"])
-    if result.get("audio_base64") else None
-)
+# Pi đưa reply_text vào TTS cục bộ và phát ra loa.
 ```
 
 Phản hồi mẫu (rút gọn):
@@ -50,26 +48,11 @@ Phản hồi mẫu (rút gọn):
   "transcript": "Tắt đèn",
   "action": "light_control",
   "reply_text": "Đã gửi lệnh đặt đèn tại Phòng 1 thành 0%.",
-  "data": {"ok": true, "code": "executed", "device": "light", "level": 0, "command_id": "cmd_1234567890"},
-  "audio_base64": "<base64 MP3>",
-  "audio_mime_type": "audio/mpeg"
+  "data": {"ok": true, "code": "executed", "device": "light", "level": 0, "command_id": "cmd_1234567890"}
 }
 ```
 
-`audio_base64` có thể `null` khi TTS lỗi; khi đó có `tts_error="tts_unavailable"` và vẫn có `reply_text`. STT không nghe rõ trả `action="stt_empty"`, `transcript=""`. Server chuyển nguyên file đến STT; hãy dùng định dạng mà dịch vụ STT của bạn hỗ trợ. Server cần cấu hình `HF_VOICE_API_URL`.
-
-Nếu Pi đã có transcript:
-
-```python
-response = requests.post(
-    f"{BASE_URL}/api/agent/device/chat/",
-    headers=AUTH,
-    json={"text": "Hiện tại có ai đi trễ không?"},
-    timeout=120,
-)
-response.raise_for_status()
-result = response.json()
-```
+Phản hồi chỉ là JSON text, không có MP3 hoặc `audio_base64`. `transcript` là text Pi đã gửi. Pi tự xử lý trường hợp STT không nghe rõ, không gửi chuỗi rỗng lên server. HTTP `401` trả `error="invalid_device_token"`; `400` trả `error="expected_json"`, `"text_must_be_1_to_1500_chars"` hoặc `"device_context_is_token_bound"`; lỗi Agent trả `503`/`504` cùng `reply_text` để Pi có thể phát lời báo lỗi.
 
 Endpoint chat chỉ trả text, không trả MP3. Không gửi `hall_id`, `room_id`, `confirm_action`: server trả `400 device_context_is_token_bound`. Lệnh đèn/quạt chỉ tác động đến phòng gắn với token. `data.code="executed"` nghĩa là đã **gửi** lệnh MQTT; chỉ coi là phần cứng đã áp dụng khi nhận `command/result` với `status="applied"`. Mở cửa bằng giọng nói hiện bị chặn.
 
