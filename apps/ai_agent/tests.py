@@ -3,8 +3,8 @@ import json
 from unittest.mock import patch
 
 from django.contrib.auth.models import AnonymousUser
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory, SimpleTestCase
+from django.urls import resolve, Resolver404
 
 from apps.ai_agent import views
 from apps.ai_agent.graph.builder import get_agent_graph
@@ -380,23 +380,28 @@ class APIValidationTests(SimpleTestCase):
         self.assertEqual(views.device_chat(request).status_code, 400)
         mock_agent.assert_not_called()
 
-    @patch('apps.ai_agent.views.synthesize_speech', return_value=b'mp3')
+    @patch('apps.ai_agent.views.synthesize_speech')
+    @patch('apps.ai_agent.views.transcribe_audio')
     @patch('apps.ai_agent.views.run_agent')
-    @patch('apps.ai_agent.views.transcribe_audio', return_value='Ai đi trễ?')
     @patch('apps.ai_agent.views.RaspberryNode.objects')
-    def test_device_voice_returns_audio(self, mock_nodes, mock_stt, mock_agent, mock_tts):
+    def test_device_chat_does_not_call_stt_or_tts(self, mock_nodes, mock_agent, mock_stt, mock_tts):
         node = type('Node', (), {'pk': 5, 'hall_id': 2, 'effective_room_id': 'room-02'})()
         mock_nodes.select_related.return_value.filter.return_value.first.return_value = node
-        mock_agent.return_value = {'success': True, 'action': 'meeting_info', 'reply_text': 'Chưa ghi nhận ai đi trễ.', 'data': {}}
-        upload = SimpleUploadedFile('question.wav', b'fake audio', content_type='audio/wav')
-        request = self.factory.post('/api/agent/device/voice/', {'file': upload}, HTTP_AUTHORIZATION='Bearer secret')
-        response = views.device_voice(request)
+        mock_agent.return_value = {'success': True, 'action': 'meeting_info', 'reply_text': 'Không có ai đi trễ.', 'data': {}}
+        request = self.factory.post('/api/agent/device/chat/', data=json.dumps({'text': 'Ai đi trễ?'}),
+                                    content_type='application/json', HTTP_AUTHORIZATION='Bearer secret')
+        response = views.device_chat(request)
         body = json.loads(response.content)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(body['transcript'], 'Ai đi trễ?')
-        self.assertEqual(body['audio_base64'], 'bXAz')
-        mock_stt.assert_called_once()
-        mock_tts.assert_called_once()
+        self.assertEqual(body['reply_text'], 'Không có ai đi trễ.')
+        self.assertNotIn('audio_base64', body)
+        mock_stt.assert_not_called()
+        mock_tts.assert_not_called()
+
+    def test_device_voice_route_is_removed(self):
+        with self.assertRaises(Resolver404):
+            resolve('/api/agent/device/voice/')
 
 
 class ModalQwenConfigTests(SimpleTestCase):

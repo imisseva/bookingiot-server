@@ -1,5 +1,4 @@
 import json
-import base64
 import logging
 import os
 import time
@@ -130,40 +129,6 @@ def device_chat(request):
     if 'hall_id' in payload or 'room_id' in payload or 'confirm_action' in payload:
         return JsonResponse({'success': False, 'error': 'device_context_is_token_bound'}, status=400)
     result, status = _device_result(text.strip(), node)
-    return JsonResponse(result, status=status)
-
-
-@csrf_exempt
-@require_POST
-def device_voice(request):
-    """One voice turn: Pi audio -> STT -> room-scoped Agent -> MP3 in JSON."""
-    node = _device_node(request)
-    if node is None:
-        return JsonResponse({'success': False, 'error': 'invalid_device_token'}, status=401)
-    if 'hall_id' in request.POST or 'room_id' in request.POST:
-        return JsonResponse({'success': False, 'error': 'device_context_is_token_bound'}, status=400)
-    upload = request.FILES.get('file')
-    if not upload or upload.size == 0 or upload.size > 10 * 1024 * 1024:
-        return JsonResponse({'success': False, 'error': 'invalid_audio_file'}, status=400)
-    try:
-        transcript = transcribe_audio(upload)
-    except VoiceServiceError:
-        log.exception('Device STT failed node_id=%s', node.pk)
-        return JsonResponse({'success': False, 'error': 'stt_unavailable'}, status=503)
-    if not transcript:
-        return JsonResponse({'success': False, 'action': 'stt_empty', 'transcript': '',
-                             'reply_text': 'Tôi không nghe rõ, cậu có thể nói lại được không?'}, status=200)
-    result, status = _device_result(transcript, node)
-    reply = result.get('reply_text') or ''
-    result['audio_base64'] = None
-    result['audio_mime_type'] = None
-    if reply:
-        try:
-            result['audio_base64'] = base64.b64encode(synthesize_speech(reply)).decode('ascii')
-            result['audio_mime_type'] = 'audio/mpeg'
-        except VoiceServiceError:
-            log.exception('Device TTS failed node_id=%s', node.pk)
-            result['tts_error'] = 'tts_unavailable'
     return JsonResponse(result, status=status)
 
 
