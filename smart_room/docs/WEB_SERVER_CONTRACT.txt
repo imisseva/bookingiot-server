@@ -1,0 +1,163 @@
+SMART MEETING ROOM - HOP DONG SERVER <-> RASPBERRY PI
+VERSION 1.0 (2026-11-20)
+===========================================================
+
+KET NOI 1: HTTPS - NHAN DIEN KHUON MAT
+-----------------------------------
+Raspberry Pi: camera -> YuNet -> square crop 1.25 -> D3 RGB/255 256x256
+-> 98 landmark, yaw/pitch/roll -> 5 WFLW points -> ArcFace align 112x112.
+Pi POST multipart/form-data den endpoint HTTPS do server tu trien khai:
+POST /api/v1/recognitions
+Authorization: Bearer <WEB_DEVICE_TOKEN>
+Multipart: image=aligned.jpg (JPEG 112x112), request_id, room_id,
+           device_id, purpose=entry, captured_at, yaw, pitch, roll.
+
+Server:
+- Validate token, request_id, file type/size, 112x112 and replays.
+- Goi Hugging Face /extract_single, crop_face=false.
+- So khop embedding 512D va quyen vao phong, tu ghi lich su nhan dien.
+- Tra JSON ngay trong HTTP response (khong can MQTT reply).
+
+HTTP 200 (da nhan dien, duoc phep):
+{
+  "request_id":"rec_...",
+  "recognized":true,
+  "person":{"id":"person_123","name":"Nguyen Van A"},
+  "similarity":0.91,
+  "access":{"granted":true,"reason":"authorized"}
+}
+
+HTTP 200 (khong duoc phep):
+{
+  "request_id":"rec_...",
+  "recognized":false,
+  "person":null,
+  "similarity":0.42,
+  "access":{"granted":false,"reason":"unknown_face"}
+}
+
+Neu server timeout/HTTP 4xx/5xx, response sai request_id, access false:
+Pi KHONG ra lenh mo cua. similarity la cosine score, khong phai phan tram.
+Server KHONG can quan tam trang thai servo mo/dong.
+
+KET NOI 2: MQTT/TLS - LENH VA CAM BIEN
+------------------------------------
+Pi -> MQTTfy host=broker.mqttfy.com port=8883 TLS
+MQTT Base: room/01 (co the doi qua .env)
+Broker credential: dien vao .env neu broker yeu cau.
+ESP32 khong ket noi broker; ket noi Pi qua UART 115200.
+
+Topics (Pi/Web Server):
+  room/01/command          Web -> Pi (QoS1, NO RETAIN)
+  room/01/command/result   Pi -> Web (QoS1, NO RETAIN)
+  room/01/devices/state    Pi -> Web (QoS1, RETAIN: change-only + reconnect)
+  room/01/sensors          Pi -> Web (QoS0, NO RETAIN: timer trong .env)
+  room/01/alerts           Pi -> Web (QoS1, NO RETAIN)
+  room/01/status           Pi -> Web (QoS1 RETAIN + LWT offline)
+
+Web gui lenh den room/01/command:
+{
+ "command_id":"cmd_001", "device":"fan", "action":"set_level",
+ "value":70, "source":"web", "expires_at":"2026-11-20T12:59:00Z"
+}
+* expires_at phai la thoi diem tuong lai tai luc publish (ISO8601 timezone).
+* device="light" hoac "fan", value=0..100, source=web/automation.
+
+Pi -> UART -> ESP32:
+{"id":"cmd_001","cmd":"set_fan","value":70,"source":"web"}
+ESP32 -> UART -> Pi ACK:
+{"type":"command_result","id":"cmd_001","ok":true,"device":"fan","value":70}
+ESP32 -> UART -> Pi reported state:
+{"type":"state","source":"web","fan":70,"light":0}
+
+Pi -> Web tren room/01/command/result:
+{
+ "command_id":"cmd_001", "room_id":"room-01", "device":"fan",
+ "source":"web", "status":"applied", "requested_value":70,
+ "reported_value":70, "reason":null, "applied_at":"..."
+}
+Pi -> Web tren room/01/devices/state:
+{
+ "event_id":"state_UUID", "room_id":"room-01", "source":"web",
+ "at":"...", "devices":{"fan":{"level":70},"light":{"level":0}}
+}
+
+Web Database: desired_state cap nhat khi co lenh, reported_state CHI
+cap nhat sau khi nhan devices/state tu Pi (ESP32 da xuat PWM).
+Pi KHONG duoc truy cap, ghi/tao hay dong bo database truc tiep.
+Pi chi gui trang thai qua MQTT.
+- devices/state CHI gui khi fan/light thuc su thay doi; sau MQTT reconnect
+  gui snapshot mot lan du gia tri khong doi; KHONG co chu ky state.
+- command/result luon gui cho tung lenh ke ca muc fan/light khong doi.
+Note: reported_state la muc PWM da dat, CHUA phai toc do quat duoc do thuc te.
+
+Khi lenh loi, timeout, dong cau hoi khong hop le:
+{"command_id":"cmd_001","status":"failed", "reason":"uart_timeout", ...}
+Web khong coi MQTT publish ACK la success cua thiet bi.
+Neu Web cho phep nguoi dung lenh llm tu Raspberry: LLM-> DeviceManager
+-> UART -> ESP32 -> Pi publish command/result va devices/state.
+Nguon source="llm" va command_id moi de Web cap nhat DB.
+
+DHT11 + CAM BIEN LUA:
+ESP32 doc DHT11 va gui UART moi 2500ms (trong .ino), doc lua lien tuc.
+Pi cap nhat RAM theo UART; Pi -> Web room/01/sensors theo
+MQTT_SENSOR_INTERVAL_SEC=10 trong .env (co the thay doi khong can nap
+lai firmware ESP32). Pi gui mau moi nhat, khong gui 1 MQTT / 1 UART.
+Khi cam bien lua thay doi (ca kich hoat va het canh bao), gui sensors
+ngay, bo qua chu ky; khi lua kich hoat gui them room/01/alerts.
+ESP32 -> Pi -> room/01/sensors:
+{"event_id":"sensor_UUID","room_id":"room-01", "temperature_c":28.5,
+ "fire_detected":false,"at":"..."}
+Khi fire chuyen false->true: Pi gui them room/01/alerts.
+ESP32 xu ly canh bao cuc bo neu da dau buzzer/driver phu hop,
+khong cho MQTT/LLM vo hieu hoa khoa an toan.
+
+CAMERA TRIGGER (NEU CAN):
+Web -> room/01/command:
+{"command_id":"scan01","device":"camera","action":"recognize_once",
+ "source":"web", "expires_at":"<ISO8601 UTC TAI THOI DIEM GUI>"}
+Pi tra command/result status=accepted, sau do tu POST HTTPS ve Web khi co anh.
+Trong giai doan chua co IR: SCAN_MODE=periodic de tu test camera.
+
+HAI IR + SERVO + OCCUPANCY: DA BO SUNG (PROTOTYPE)
+---------------------------------------------------
+IR1 GPIO18 ngoai cua, IR2 GPIO19 trong cua, Servo GPIO23 tren ESP32.
+0 do = khoa, 90 do = mo. Chi xac nhan sau khi IR thu hai phat hien
+roi nha; IR2 bi mask khi canh cua dang xoay. Mot lan mo toi da 1 event.
+
+Pi -> Web MQTT room/01/occupancy/events (QoS1, NO RETAIN):
+{
+  "event_id":"occ_001001", "room_id":"room-01",
+  "type":"person_entered", "direction":"in", "delta":1,
+  "person_id":"person_123", "recognition_request_id":"rec_000101",
+  "source":"infrared_sequence_confirmed", "occurred_at":"2026-11-25T06:30:01Z"
+}
+{
+  "event_id":"occ_001002", "room_id":"room-01",
+  "type":"person_exited", "direction":"out", "delta":-1,
+  "person_id":null, "recognition_request_id":null,
+  "source":"infrared_sequence_confirmed", "occurred_at":"2026-11-25T06:35:15Z"
+}
+
+Pi SUBSCRIBE room/01/occupancy/ack (QoS1):
+{
+  "event_id":"occ_001001", "room_id":"room-01",
+  "status":"recorded", "recorded_at":"2026-11-25T06:30:02Z"
+}
+
+Pi queue local SQLite toi khi ACK recorded hop le; retry giu nguyen
+`event_id` va toan bo payload. Web can idempotency unique(event_id).
+Server xu ly anomaly_exit_at_zero, attendance checkout khi room=0,
+va lenh tat den/quat; KHONG co code Web server trong ZIP nay.
+
+SECURITY & RELIABILITY:
+- Dung TLS, username/password va topic ACL tren broker neu ho tro.
+- HTTPS token theo thiet bi; khong ghi token vao log/repo.
+- MQTT command_id de xu ly tin nhan QoS1 trung lap; khong retain command.
+- Code hien tai co RAM outbox toi da 256 ban tin cho command/result va alerts
+  khi MQTT mat ket noi, flush khi ket noi lai (KHONG phai DB).
+  Neu Pi reboot/mat dien thi RAM command/result, alerts bi mat; occupancy
+  co SQLite retry rieng den khi ACK recorded. Web can dedup event_id,
+  command_id. Sensor periodic QoS0 khong co retry; du lieu lien tuc khong
+  duoc xem la lịch sử day du neu mang khong on dinh.
+- Khong ghi anh khuon mat ra dia dia de tranh luu biometrics khong can thiet.

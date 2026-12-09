@@ -488,3 +488,27 @@ class SmartMeetingRoomProtocolV2Tests(TestCase):
             ev_fallback = AccessEvent.objects.get(request_id='rec_snap_003')
             self.assertIsNone(ev_fallback.snapshot_url)
             self.assertTrue(bool(ev_fallback.snapshot))
+
+    def test_mobile_json_hall_detail_keeps_voice_state_and_skips_stale_devices_state(self):
+        light = IoTDevice.objects.get(hall=self.hall, code='light')
+        send_device_command(light, 'set_level', {'value': 100}, source='LLM', issued_by=self.host)
+
+        # Even if node is offline, Mobile hall_detail JSON should reflect stored device state
+        self.node.is_online = False
+        self.node.save(update_fields=['is_online'])
+        self.client.login(username='host_iot', password='password123')
+        res_detail = self.client.get(reverse('hall_detail', args=[self.hall.id]) + '?format=json')
+        self.assertEqual(res_detail.status_code, 200)
+        self.assertEqual(res_detail.json()['light_level'], 100)
+
+        # Stale ESP32 devices/state (0%) within 10s must not revert pending 100% command state
+        state_topic = f"{self.node.topic_prefix}/devices/state"
+        process_mqtt_message(state_topic, {
+            'event_id': 'state_stale_01',
+            'room_id': self.node.effective_room_id,
+            'source': 'esp32',
+            'devices': {'light': {'level': 0}},
+        })
+        light.refresh_from_db()
+        self.assertEqual(light.state.get('level'), 100)
+        self.assertEqual(light.reported_state.get('level'), 0)

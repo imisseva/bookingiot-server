@@ -969,6 +969,18 @@ def iot_hall_detail(request, hall_id):
     recent_occupancy = OccupancyEvent.objects.filter(hall=hall).select_related('person')[:8] if can_control else []
 
     if is_json:
+        json_light_level = live['light_level']
+        if json_light_level is None and light:
+            json_light_level = _extract_level_dict(light.state)
+            if json_light_level is None:
+                json_light_level = _extract_level_dict(light.desired_state)
+
+        json_fan_level = live['fan_level']
+        if json_fan_level is None and fan:
+            json_fan_level = _extract_level_dict(fan.state)
+            if json_fan_level is None:
+                json_fan_level = _extract_level_dict(fan.desired_state)
+
         return JsonResponse({
             'hall': {
                 'id': hall.id,
@@ -1000,8 +1012,8 @@ def iot_hall_detail(request, hall_id):
                 'fire_detected': bool(live['fire_detected']) if live['fire_detected'] is not None else False,
                 'occupancy': live['occupancy'] if live['occupancy'] is not None else 0,
             },
-            'light_level': live['light_level'] or 0,
-            'fan_level': live['fan_level'] or 0,
+            'light_level': json_light_level or 0,
+            'fan_level': json_fan_level or 0,
             'commands': [
                 {
                     'id': cmd.id,

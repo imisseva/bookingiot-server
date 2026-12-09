@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spacebook_mobile/core/services/audio_recording_service.dart';
 import 'package:spacebook_mobile/core/services/voice_ai_service.dart';
+import 'package:spacebook_mobile/ui/view_models/app_view_model.dart';
+import 'package:spacebook_mobile/ui/widgets/room_voice_bubble.dart';
 import 'package:spacebook_mobile/ui/widgets/voice_interaction_sheet.dart';
 import 'package:spacebook_mobile/ui/widgets/voice_processing_dots.dart';
 
@@ -175,6 +177,45 @@ void main() {
       expect(find.text('Bạn: Chào Alexa, hôm nay khỏe không?'), findsOneWidget);
       expect(find.text('Alexa: Chào bạn, tôi khỏe!'), findsOneWidget);
       expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+    });
+
+    testWidgets(
+        'RoomVoiceBubble notifies parent callback after light_control response',
+        (WidgetTester tester) async {
+      final mockAudio = MockAudioRecordingService();
+      final mockAi = FakeVoiceAIService()..completer = Completer<VoiceAIResponse?>();
+      final vm = AppViewModel();
+      VoiceAIResponse? received;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RoomVoiceBubble(
+              hallId: 1,
+              viewModel: vm,
+              audioService: mockAudio,
+              aiService: mockAi,
+              onVoiceResponse: (res) => received = res,
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byIcon(Icons.mic_rounded));
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.stop_rounded));
+      await tester.pump();
+
+      mockAi.completer!.complete(const VoiceAIResponse(
+        transcript: 'Bật đèn lên 100%',
+        replyText: 'Đã gửi lệnh điều chỉnh đèn tại Phòng 1 thành 100%.',
+        action: 'light_control',
+        data: {'ok': true, 'code': 'executed', 'device': 'light', 'level': 100},
+      ));
+      await tester.pumpAndSettle();
+
+      expect(received?.action, 'light_control');
+      expect(received?.data?['level'], 100);
     });
   });
 }

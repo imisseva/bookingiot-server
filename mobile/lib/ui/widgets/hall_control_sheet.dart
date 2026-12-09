@@ -1,6 +1,7 @@
 import 'room_voice_bubble.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../core/services/voice_ai_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/models.dart';
 import '../view_models/app_view_model.dart';
@@ -130,6 +131,38 @@ class _HallControlSheetState extends State<HallControlSheet> {
         _isLoading = false;
         _permissionError = 'Không thể tải thông tin điều khiển phòng.';
       });
+    }
+  }
+
+  void _handleVoiceResponse(VoiceAIResponse response) {
+    if (!mounted) return;
+    final data = response.data;
+    if (data != null && data['ok'] == true) {
+      final code = data['code']?.toString();
+      if (code == 'executed' || code == 'already_at_target') {
+        final device = data['device']?.toString();
+        final rawLevel = data['level'];
+        if (rawLevel is num) {
+          final lv = rawLevel.toDouble().clamp(0.0, 100.0);
+          setState(() {
+            if (device == 'light') {
+              _lightLevel = lv;
+              _confirmedLightLevel = lv;
+              _lightStatus = 'Đã cập nhật qua giọng nói (${lv.round()}%)';
+            } else if (device == 'fan') {
+              _fanLevel = lv;
+              _confirmedFanLevel = lv;
+              _fanStatus = 'Đã cập nhật qua giọng nói (${lv.round()}%)';
+            }
+          });
+        }
+      }
+    }
+    if (response.action == 'light_control' ||
+        response.action == 'fan_control' ||
+        response.action == 'door_unlock' ||
+        response.action == 'iot_status') {
+      _refreshDataSilent();
     }
   }
 
@@ -788,7 +821,11 @@ class _HallControlSheetState extends State<HallControlSheet> {
                     ],
                   ),
                   if (!_isLoading && _detail?.checkedIn == true)
-                    RoomVoiceBubble(hallId: widget.hallId, viewModel: widget.viewModel),
+                    RoomVoiceBubble(
+                      hallId: widget.hallId,
+                      viewModel: widget.viewModel,
+                      onVoiceResponse: _handleVoiceResponse,
+                    ),
                 ]),
           ),
         ],

@@ -11,10 +11,17 @@ import 'voice_processing_dots.dart';
 class RoomVoiceBubble extends StatefulWidget {
   final int hallId;
   final AppViewModel viewModel;
+  final ValueChanged<VoiceAIResponse>? onVoiceResponse;
+  final AudioRecordingService? audioService;
+  final VoiceAIService? aiService;
+
   const RoomVoiceBubble({
     super.key,
     required this.hallId,
     required this.viewModel,
+    this.onVoiceResponse,
+    this.audioService,
+    this.aiService,
   });
   @override
   State<RoomVoiceBubble> createState() => _RoomVoiceBubbleState();
@@ -24,6 +31,7 @@ class _RoomVoiceBubbleState extends State<RoomVoiceBubble> {
   late final AudioRecordingService _audioRecordingService;
   late final VoiceAIService _voiceAIService;
   late final AudioPlayer _audioPlayer;
+  late final bool _ownsAudioService;
 
   static const Duration _maxRecordingDuration = Duration(seconds: 30);
 
@@ -49,10 +57,12 @@ class _RoomVoiceBubbleState extends State<RoomVoiceBubble> {
   void initState() {
     super.initState();
 
-    _audioRecordingService = DefaultAudioRecordingService();
-    _voiceAIService = DefaultVoiceAIService(
-      apiService: widget.viewModel.apiService,
-    );
+    _ownsAudioService = widget.audioService == null;
+    _audioRecordingService = widget.audioService ?? DefaultAudioRecordingService();
+    _voiceAIService = widget.aiService ??
+        DefaultVoiceAIService(
+          apiService: widget.viewModel.apiService,
+        );
     _audioPlayer = AudioPlayer();
 
     _durationSub = _audioRecordingService.durationStream.listen((dur) {
@@ -95,7 +105,9 @@ class _RoomVoiceBubbleState extends State<RoomVoiceBubble> {
     _statusSub?.cancel();
     _playerCompleteSub?.cancel();
 
-    _audioRecordingService.dispose();
+    if (_ownsAudioService) {
+      _audioRecordingService.dispose();
+    }
     _audioPlayer.dispose();
 
     super.dispose();
@@ -212,6 +224,8 @@ class _RoomVoiceBubbleState extends State<RoomVoiceBubble> {
       _showVoiceBanner(
         'Bạn: ${response.transcript ?? ''}\nAlexa: ${response.replyText ?? ''}',
       );
+      widget.viewModel.syncDeviceLevelFromVoice(widget.hallId, response.data);
+      widget.onVoiceResponse?.call(response);
 
       final audioBytes = response.audioBytes;
       if (audioBytes != null && audioBytes.isNotEmpty) {

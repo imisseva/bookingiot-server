@@ -341,6 +341,28 @@ class AppViewModel extends ChangeNotifier {
     return res;
   }
 
+  void syncDeviceLevelFromVoice(int hallId, Map<String, dynamic>? data) {
+    if (data == null || data['ok'] != true) return;
+    final code = data['code']?.toString();
+    if (code != 'executed' && code != 'already_at_target') return;
+
+    final device = data['device']?.toString();
+    final rawLevel = data['level'];
+    if (rawLevel is num && _activeMeeting != null && _activeMeeting!.hallId == hallId) {
+      final lv = rawLevel.toDouble().clamp(0.0, 100.0);
+      if (device == 'light') {
+        _lightPwm = lv;
+        _confirmedLightPwm = lv;
+        notifyListeners();
+      } else if (device == 'fan') {
+        _fanPwm = lv;
+        _confirmedFanPwm = lv;
+        notifyListeners();
+      }
+    }
+    refreshData(silent: true);
+  }
+
   Future<Map<String, dynamic>> enrollFace({
     String? frontPath,
     String? leftPath,

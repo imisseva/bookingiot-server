@@ -580,8 +580,9 @@ def handle_devices_state_payload(hall, node, data):
             continue
 
         dev.reported_state = {'level': level, 'source': source, 'updated_at': now.isoformat()}
-        dev.state = {'level': level}
+        keep_pending_state = False
         if source.lower() == 'llm':
+            dev.state = {'level': level}
             dev.desired_state = {'level': level, 'updated_at': now.isoformat()}
             DeviceCommand.objects.create(
                 command_id=f"llm_{uuid.uuid4().hex[:10]}",
@@ -603,6 +604,12 @@ def handle_devices_state_payload(hall, node, data):
                 recent_sent.status = 'APPLIED'
                 recent_sent.acked_at = now
                 recent_sent.save(update_fields=['status', 'acked_at'])
+            elif recent_sent and (now - recent_sent.created_at).total_seconds() < 10:
+                # Tránh snapshot cũ từ ESP32 ghi đè lệnh mới vừa gửi trước khi nhận command/result
+                keep_pending_state = True
+
+            if not keep_pending_state:
+                dev.state = {'level': level}
 
         dev.save(update_fields=['reported_state', 'state', 'desired_state', 'updated_at'])
         updated.append(dev_code)

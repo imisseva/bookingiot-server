@@ -614,8 +614,18 @@ document.addEventListener('DOMContentLoaded', function () {
                             }
                             sensorChart.update();
                         }
+                    } else if (data.type === 'DEVICE_STATE_CHANGED') {
+                        if (isNodeOnline && data.state && data.state.level !== undefined) {
+                            var repLv = (data.reported_state && data.reported_state.level !== undefined) ? data.reported_state.level : null;
+                            var desLv = (data.desired_state && data.desired_state.level !== undefined) ? data.desired_state.level : null;
+                            if (data.device_code === 'light') {
+                                applyLightUI(data.state.level, desLv, repLv, true);
+                            } else if (data.device_code === 'fan') {
+                                applyFanUI(data.state.level, desLv, repLv, true);
+                            }
+                        }
+                        fetchLiveState();
                     } else if (
-                        data.type === 'DEVICE_STATE_CHANGED' ||
                         data.type === 'COMMAND_STATUS_CHANGED' ||
                         data.type === 'OCCUPANCY_UPDATED' ||
                         data.type === 'ATTENDANCE_CHECKIN' ||

@@ -1,0 +1,33 @@
+SMART MEETING ROOM - CHANGELOG: MQTT SENSOR SCHEDULE / STATE EVENTS
+
+1. raspberry/.env, .env.example:
+   - THEM MQTT_SENSOR_INTERVAL_SEC=10 (chu ky Pi publish nhiet do, giay).
+   - XOA dong CAMERA_BACKEND sai/bi lap.
+   - KHONG CO MQTT_STATE_INTERVAL_SEC.
+
+2. raspberry/config.py:
+   - Doc/kiem tra MQTT_SENSOR_INTERVAL_SEC > 0.
+
+3. raspberry/services/device_manager.py:
+   - ESP32 van gui UART moi 2.5 giay, Pi cache reading moi nhat.
+   - Pi chi publish MQTT sensors theo interval hoac khi fire thay doi.
+   - Fire triggered/cleared publish sensors ngay; alert khi bat dau fire.
+   - devices/state chi publish khi fan/light thay doi, hoac lan dau/sau reconnect.
+   - command/result luon publish khi ESP32 ACK, ke ca muc khong doi.
+   - on_mqtt_connected() doi state/sensors that tu ESP32 de dong bo.
+   - Sua queue full -> tra failed thay vi im lang.
+
+4. raspberry/communication/mqtt_client.py:
+   - Theo doi trang thai MQTT online/offline.
+   - RAM outbox toi da 256 command/result va alerts khi offline; thu gui lai.
+   - Khong DB/no access Web Server database.
+
+5. raspberry/main.py:
+   - Tick sensor interval trong main loop; chuyen reconnect callback qua DeviceManager.
+
+6. tests/test_gateway.py va tests/test_mqtt_outbox.py: them test offline
+   queue, timer, state-change, reconnect,
+   fire on/off, no fake IR, command duplicate va queue full.
+
+Quan trong: broker MQTTfy that, Web Server, UART Pi, firmware ESP32
+chua duoc test o phan cung. RAM outbox khong ton tai qua mat dien/reboot.
