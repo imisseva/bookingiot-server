@@ -1,6 +1,8 @@
 import os
+import re
 import uuid
 import threading
+import requests
 from django.utils import timezone
 from django.utils.html import escape
 from django.core.cache import cache
@@ -79,10 +81,75 @@ def _build_html_email(item):
     )
 
 
+def _parse_sender(from_email):
+    raw = (from_email or '').strip()
+    m = re.match(r'^(.+?)\s*<([^>]+)>$', raw)
+    if m:
+        return m.group(1).strip().strip('"'), m.group(2).strip()
+    return 'SpaceBook IoT', raw
+
+
+def _send_email_message(subject, message, html_message, recipient_email, connection=None):
+    webhook_url = os.getenv('EMAIL_WEBHOOK_URL', '').strip()
+    if webhook_url:
+        payload = {
+            'to': recipient_email,
+            'subject': subject,
+            'text': message,
+            'html': html_message,
+        }
+        webhook_secret = os.getenv('EMAIL_WEBHOOK_SECRET', '').strip()
+        if webhook_secret:
+            payload['secret'] = webhook_secret
+        resp = requests.post(webhook_url, json=payload, timeout=15)
+        if resp.status_code >= 400:
+            raise RuntimeError(f"Email webhook error {resp.status_code}: {resp.text[:300]}")
+        try:
+            body = resp.json()
+            if isinstance(body, dict) and body.get('ok') is False:
+                raise RuntimeError(f"Email webhook rejected: {body.get('error') or resp.text[:200]}")
+        except ValueError:
+            pass
+        return
+
+    brevo_api_key = os.getenv('BREVO_API_KEY', '').strip()
+    if brevo_api_key:
+        sender_name, sender_email = _parse_sender(getattr(settings, 'DEFAULT_FROM_EMAIL', ''))
+        resp = requests.post(
+            'https://api.brevo.com/v3/smtp/email',
+            headers={
+                'api-key': brevo_api_key,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+            },
+            json={
+                'sender': {'name': sender_name, 'email': sender_email},
+                'to': [{'email': recipient_email}],
+                'subject': subject,
+                'textContent': message,
+                'htmlContent': html_message,
+            },
+            timeout=10,
+        )
+        if resp.status_code >= 400:
+            raise RuntimeError(f"Brevo API error {resp.status_code}: {resp.text[:300]}")
+        return
+
+    send_mail(
+        subject=subject,
+        message=message,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[recipient_email],
+        html_message=html_message,
+        fail_silently=False,
+        connection=connection,
+    )
+
+
 def _process_queue_item(item_id, websocket_target_group=None, websocket_payload=None, connection=None):
     """
     Hàm xử lý tác vụ trong hàng đợi (NotificationQueue):
-    1. Gửi Email thông báo qua Django Email Backend
+    1. Gửi Email thông báo (Brevo HTTP API nếu có BREVO_API_KEY, mặc định Django SMTP)
     2. Đẩy sự kiện thời gian thực qua WebSocket Channel Layer
     3. Cập nhật trạng thái SENT / FAILED
     """
@@ -93,13 +160,11 @@ def _process_queue_item(item_id, websocket_target_group=None, websocket_payload=
 
         # 1. Gửi Email thông báo (kèm HTML nút bấm 1-click)
         if item.recipient_email:
-            send_mail(
+            _send_email_message(
                 subject=f"{settings.EMAIL_SUBJECT_PREFIX}{item.subject}",
                 message=item.message,
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[item.recipient_email],
                 html_message=_build_html_email(item),
-                fail_silently=False,
+                recipient_email=item.recipient_email,
                 connection=connection,
             )
 

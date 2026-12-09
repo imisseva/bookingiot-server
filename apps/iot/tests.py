@@ -118,14 +118,14 @@ class SmartMeetingRoomProtocolV2Tests(TestCase):
 
         self.hall.refresh_from_db()
         self.assertIsNotNone(self.hall.empty_since)
-        self.hall.empty_since = timezone.now() - timedelta(seconds=30)
+        self.hall.empty_since = timezone.now() - timedelta(minutes=4)
         self.hall.save(update_fields=['empty_since'])
         evaluate_hall_automation(self.hall, current_temp=29.3)
         light.refresh_from_db()
         self.assertEqual(light.state['level'], 100)
         self.assertEqual(mock_mqtt.call_count, 1)
 
-        self.hall.empty_since = timezone.now() - timedelta(seconds=65)
+        self.hall.empty_since = timezone.now() - timedelta(minutes=6)
         self.hall.save(update_fields=['empty_since'])
         evaluate_hall_automation(self.hall, current_temp=29.3)
         light.refresh_from_db()
@@ -157,9 +157,9 @@ class SmartMeetingRoomProtocolV2Tests(TestCase):
         self.assertEqual(res['actions'], [])
         self.assertEqual(mock_mqtt.call_count, 0)
 
-        # Empty room >= 1 min -> turns off light only, fan stays untouched
+        # Empty room >= 5 min -> turns off light only, fan stays untouched
         self.hall.occupancy = 0
-        self.hall.empty_since = timezone.now() - timedelta(seconds=65)
+        self.hall.empty_since = timezone.now() - timedelta(minutes=6)
         self.hall.save(update_fields=['occupancy', 'empty_since'])
         res_empty = evaluate_hall_automation(self.hall, current_temp=35.0)
         self.assertEqual(res_empty['actions'], ['Tắt Đèn PWM (0%)'])

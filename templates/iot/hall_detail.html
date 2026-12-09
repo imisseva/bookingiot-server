@@ -182,24 +182,6 @@
             </div>
             {% endif %}
         </div>
-
-        <form method="post" action="{% url 'iot_device_control' hall.id %}" class="m-0" id="autoModeForm">
-            {% csrf_token %}
-            <input type="hidden" name="cmd_type" value="toggle_auto_mode">
-            {% if not node.is_online %}
-            <button type="submit" id="btnToggleAutoMode" class="btn btn-outline-secondary btn-sm" disabled>
-                Tự động hóa cảm biến: <strong class="ms-1" id="autoModeStateText">Không nhận được</strong>
-            </button>
-            {% elif hall.auto_mode %}
-            <button type="submit" id="btnToggleAutoMode" class="btn btn-primary btn-sm">
-                Tự động hóa cảm biến: <strong class="ms-1" id="autoModeStateText">BẬT</strong>
-            </button>
-            {% else %}
-            <button type="submit" id="btnToggleAutoMode" class="btn btn-outline-secondary btn-sm">
-                Tự động hóa cảm biến: <strong class="ms-1" id="autoModeStateText">TẮT</strong>
-            </button>
-            {% endif %}
-        </form>
     </div>
 
     <!-- Cảnh báo khi Trạm Raspberry Pi đang Offline -->

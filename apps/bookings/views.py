@@ -150,11 +150,14 @@ def calendar_view(request):
     process_booking_deadlines()
     halls = list(Hall.objects.all().order_by('name'))
     hall_id = request.GET.get('hall_id')
+    mode = request.GET.get('mode', 'week')
+    if mode not in ('week', 'day', 'all'):
+        mode = 'week'
 
     approved_qs = Booking.objects.filter(status='Duyệt')\
         .select_related('user', 'hall')\
         .prefetch_related('participants', 'attendance_logs')\
-        .order_by('-start_at')
+        .order_by('start_at')
 
     selected_hall = None
     if hall_id:
@@ -169,16 +172,60 @@ def calendar_view(request):
     total_approved = len(approved_bookings)
 
     now = timezone.now()
+    today_date = timezone.localdate(now)
+    date_str = request.GET.get('date', '')
+    try:
+        ref_date = date.fromisoformat(date_str) if date_str else today_date
+    except ValueError:
+        ref_date = today_date
+
+    weekday_labels = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật']
+    week_start = ref_date - timedelta(days=ref_date.weekday())
+    week_end = week_start + timedelta(days=6)
+    step_days = 1 if mode == 'day' else 7
+    prev_date = (ref_date - timedelta(days=step_days)).isoformat()
+    next_date = (ref_date + timedelta(days=step_days)).isoformat()
+
+    week_days = []
+    for offset in range(7):
+        d = week_start + timedelta(days=offset)
+        day_items = [
+            b for b in approved_bookings
+            if timezone.localdate(b.start_at) <= d <= timezone.localdate(b.end_at - timedelta(microseconds=1))
+        ]
+        week_days.append({
+            'date': d,
+            'label': weekday_labels[offset],
+            'is_today': d == today_date,
+            'bookings': day_items,
+        })
+
+    day_bookings = [
+        b for b in approved_bookings
+        if timezone.localdate(b.start_at) <= ref_date <= timezone.localdate(b.end_at - timedelta(microseconds=1))
+    ]
+    day_label = f"{weekday_labels[ref_date.weekday()]}, {ref_date.strftime('%d/%m/%Y')}"
+
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     today_end = today_start + timedelta(days=1)
     today_count = sum(1 for b in approved_bookings if today_start <= b.start_at <= today_end)
 
     return render(request, 'bookings/calendar.html', {
-        'approved_bookings': approved_bookings,
+        'approved_bookings': list(reversed(approved_bookings)),
         'halls': halls,
         'selected_hall': selected_hall,
         'total_approved': total_approved,
         'today_count': today_count,
+        'mode': mode,
+        'ref_date': ref_date,
+        'today_date': today_date,
+        'week_start': week_start,
+        'week_end': week_end,
+        'week_days': week_days,
+        'day_bookings': day_bookings,
+        'day_label': day_label,
+        'prev_date': prev_date,
+        'next_date': next_date,
     })
 
 
@@ -469,7 +516,11 @@ def admin_booking_list(request):
     status_filter = request.GET.get('status', '')
     hall_filter = request.GET.get('hall_id', '')
 
-    bookings = Booking.objects.select_related('user', 'hall').prefetch_related('participants')
+    bookings = (
+        Booking.objects.filter(end_at__gte=timezone.now())
+        .select_related('user', 'hall')
+        .prefetch_related('participants')
+    )
 
     if status_filter:
         bookings = bookings.filter(status=status_filter)

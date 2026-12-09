@@ -40,20 +40,135 @@
     </div>
 </div>
 
-<!-- Room Filter Tabs -->
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<!-- Room Filter & View Mode -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div class="nav nav-segmented" role="tablist">
-        <a href="{% url 'calendar_view' %}" class="nav-link {% if not selected_hall %}active{% endif %}">
+        <a href="{% url 'calendar_view' %}?mode={{ mode }}&date={{ ref_date|date:'Y-m-d' }}" class="nav-link {% if not selected_hall %}active{% endif %}">
             Tất cả phòng ({{ total_approved }})
         </a>
         {% for h in halls %}
-        <a href="{% url 'calendar_view' %}?hall_id={{ h.id }}" class="nav-link {% if selected_hall and selected_hall.id == h.id %}active{% endif %}">
+        <a href="{% url 'calendar_view' %}?hall_id={{ h.id }}&mode={{ mode }}&date={{ ref_date|date:'Y-m-d' }}" class="nav-link {% if selected_hall and selected_hall.id == h.id %}active{% endif %}">
             {{ h.name }}
         </a>
         {% endfor %}
     </div>
+
+    <div class="btn-group btn-group-sm" role="group" aria-label="Chế độ xem lịch trình">
+        <a href="{% url 'calendar_view' %}?mode=week&date={{ ref_date|date:'Y-m-d' }}{% if selected_hall %}&hall_id={{ selected_hall.id }}{% endif %}" class="btn {% if mode == 'week' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+            Theo tuần
+        </a>
+        <a href="{% url 'calendar_view' %}?mode=day&date={{ ref_date|date:'Y-m-d' }}{% if selected_hall %}&hall_id={{ selected_hall.id }}{% endif %}" class="btn {% if mode == 'day' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+            Theo ngày
+        </a>
+        <a href="{% url 'calendar_view' %}?mode=all{% if selected_hall %}&hall_id={{ selected_hall.id }}{% endif %}" class="btn {% if mode == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+            Tất cả
+        </a>
+    </div>
 </div>
 
+{% if mode != 'all' %}
+<div class="card-custom p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'calendar_view' %}?mode={{ mode }}&date={{ prev_date }}{% if selected_hall %}&hall_id={{ selected_hall.id }}{% endif %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-chevron-left"></i> Trước
+        </a>
+        <a href="{% url 'calendar_view' %}?mode={{ mode }}&date={{ today_date|date:'Y-m-d' }}{% if selected_hall %}&hall_id={{ selected_hall.id }}{% endif %}" class="btn btn-outline-primary btn-sm">
+            {% if mode == 'week' %}Tuần này{% else %}Hôm nay{% endif %}
+        </a>
+        <a href="{% url 'calendar_view' %}?mode={{ mode }}&date={{ next_date }}{% if selected_hall %}&hall_id={{ selected_hall.id }}{% endif %}" class="btn btn-outline-secondary btn-sm">
+            Sau <i class="bi bi-chevron-right"></i>
+        </a>
+    </div>
+    <div class="fw-semibold text-dark small">
+        {% if mode == 'week' %}
+            Tuần từ {{ week_start|date:"d/m/Y" }} đến {{ week_end|date:"d/m/Y" }}
+        {% else %}
+            {{ day_label }}
+        {% endif %}
+    </div>
+    <form method="get" action="{% url 'calendar_view' %}" class="d-flex align-items-center gap-2 m-0">
+        <input type="hidden" name="mode" value="{{ mode }}">
+        {% if selected_hall %}<input type="hidden" name="hall_id" value="{{ selected_hall.id }}">{% endif %}
+        <input type="date" name="date" value="{{ ref_date|date:'Y-m-d' }}" class="form-control form-control-sm" onchange="this.form.submit()">
+    </form>
+</div>
+{% endif %}
+
+{% if mode == 'week' %}
+<div class="row g-3 mb-4">
+    {% for wd in week_days %}
+    <div class="col-12 col-md-6 col-xl">
+        <div class="card-custom h-100 p-3 {% if wd.is_today %}border-primary{% endif %}">
+            <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom">
+                <strong class="{% if wd.is_today %}text-primary{% else %}text-dark{% endif %}">{{ wd.label }}</strong>
+                <span class="small text-muted">{{ wd.date|date:"d/m" }}</span>
+            </div>
+            {% for booking in wd.bookings %}
+            <div class="p-2 mb-2 rounded border bg-light-subtle">
+                <div class="fw-semibold text-dark small text-truncate" title="{{ booking.title }}">{{ booking.title }}</div>
+                <div class="text-primary fw-medium" style="font-size: 0.75rem;">
+                    {{ booking.start_at|date:"H:i" }} – {{ booking.end_at|date:"H:i" }}
+                </div>
+                <div class="text-muted" style="font-size: 0.72rem;">
+                    {{ booking.hall.name }} · {{ booking.user.fullname }}
+                </div>
+                {% if user.id == booking.user_id or user.role == 'Admin' %}
+                <a href="{% url 'booking_manage' booking.id %}" class="d-inline-block mt-1 small text-decoration-none">Quản lý</a>
+                {% endif %}
+            </div>
+            {% empty %}
+            <div class="text-muted small py-3 text-center">Trống lịch</div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% elif mode == 'day' %}
+<div class="card-custom overflow-hidden mb-4">
+    <div class="table-responsive">
+        <table class="table table-custom align-middle">
+            <thead>
+                <tr>
+                    <th class="ps-4">Cuộc họp</th>
+                    <th>Phòng họp</th>
+                    <th>Khung giờ</th>
+                    <th>Chủ trì</th>
+                    <th class="text-center">Số người</th>
+                    <th class="text-end pe-4">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for booking in day_bookings %}
+                <tr>
+                    <td class="ps-4">
+                        <div class="fw-semibold text-dark">{{ booking.title }}</div>
+                        {% if booking.content %}<div class="small text-muted" style="font-size: 0.75rem;">{{ booking.content|truncatechars:50 }}</div>{% endif %}
+                    </td>
+                    <td><span class="badge bg-light text-dark border">{{ booking.hall.name }}</span></td>
+                    <td class="nowrap">
+                        <div class="fw-medium text-dark">{{ booking.start_at|date:"H:i d/m" }}</div>
+                        <div class="small text-muted" style="font-size: 0.75rem;">đến {{ booking.end_at|date:"H:i d/m" }}</div>
+                    </td>
+                    <td class="nowrap"><div class="small text-secondary">{{ booking.user.fullname }}</div></td>
+                    <td class="text-center nowrap"><span class="badge bg-light text-secondary border">{{ booking.participants.count }} người</span></td>
+                    <td class="text-end pe-4 nowrap">
+                        {% if user.id == booking.user_id or user.role == 'Admin' %}
+                        <a href="{% url 'booking_manage' booking.id %}" class="btn btn-sm btn-outline-secondary">Quản lý</a>
+                        {% else %}
+                        <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đã duyệt</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-5 text-muted small">Không có lịch họp nào trong ngày {{ ref_date|date:"d/m/Y" }}.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
 <!-- Table Card -->
 <div class="card-custom overflow-hidden">
     <div class="table-responsive">
@@ -112,4 +227,5 @@
         </table>
     </div>
 </div>
+{% endif %}
 {% endblock %}

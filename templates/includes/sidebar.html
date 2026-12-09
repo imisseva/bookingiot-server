@@ -30,6 +30,10 @@
             <i class="bi bi-card-checklist"></i>
             <span class="link-text">Duyệt đặt phòng</span>
         </a>
+        <a href="{% url 'calendar_view' %}" class="sidebar-link {% if request.resolver_match.url_name == 'calendar_view' %}active{% endif %}" title="Lịch trình toàn cơ quan">
+            <i class="bi bi-calendar3"></i>
+            <span class="link-text">Lịch trình</span>
+        </a>
         <a href="{% url 'admin_halls_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'admin_halls_list' or 'halls' in request.path and '/admin/' in request.path %}active{% endif %}" title="Quản lý phòng họp">
             <i class="bi bi-door-open"></i>
             <span class="link-text">Phòng họp</span>

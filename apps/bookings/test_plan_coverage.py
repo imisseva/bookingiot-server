@@ -287,3 +287,37 @@ class BookingsUnitAndIntegrationTests(TestCase):
         self.assertEqual(b1.status, 'Đã Hủy')
         self.assertFalse(b1.conflict)
         self.assertFalse(b2.conflict)
+
+    def test_admin_list_hides_past_and_calendar_shows_week_day_including_past(self):
+        now = timezone.now()
+        past_approved = Booking.objects.create(
+            user=self.host,
+            hall=self.hall1,
+            title='Past Approved Meeting',
+            start_at=now - timedelta(days=3, hours=2),
+            end_at=now - timedelta(days=3),
+            status='Duyệt',
+        )
+        future_pending = Booking.objects.create(
+            user=self.host,
+            hall=self.hall1,
+            title='Future Pending Meeting',
+            start_at=now + timedelta(days=2),
+            end_at=now + timedelta(days=2, hours=2),
+            status='Chưa Duyệt',
+        )
+
+        self.client.force_login(self.admin)
+        res_admin = self.client.get(reverse('admin_bookings_list'))
+        self.assertEqual(res_admin.status_code, 200)
+        self.assertNotContains(res_admin, 'Past Approved Meeting')
+        self.assertContains(res_admin, 'Future Pending Meeting')
+
+        past_date = timezone.localdate(past_approved.start_at).isoformat()
+        res_week = self.client.get(reverse('calendar_view') + f'?mode=week&date={past_date}')
+        self.assertEqual(res_week.status_code, 200)
+        self.assertContains(res_week, 'Past Approved Meeting')
+
+        res_day = self.client.get(reverse('calendar_view') + f'?mode=day&date={past_date}')
+        self.assertEqual(res_day.status_code, 200)
+        self.assertContains(res_day, 'Past Approved Meeting')

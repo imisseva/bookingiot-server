@@ -56,3 +56,50 @@ class NotificationsPlanCoverageTests(TestCase):
         self.assertEqual(res_mark.status_code, 200)
         n1.refresh_from_db()
         self.assertTrue(n1.is_read)
+
+    @patch('apps.notifications.services.requests.post')
+    def test_brevo_http_api_used_when_env_key_set(self, mock_post):
+        import os
+        from unittest.mock import MagicMock
+        from apps.notifications.services import _send_email_message
+
+        mock_resp = MagicMock(status_code=201, text='{"messageId":"<123>"}')
+        mock_post.return_value = mock_resp
+
+        with patch.dict(os.environ, {'BREVO_API_KEY': 'xkeysib-test-123'}):
+            _send_email_message(
+                subject='Test Subject',
+                message='Body',
+                html_message='<p>Body</p>',
+                recipient_email='animehaytv05@gmail.com',
+            )
+
+        self.assertEqual(mock_post.call_count, 1)
+        args, kwargs = mock_post.call_args
+        self.assertEqual(args[0], 'https://api.brevo.com/v3/smtp/email')
+        self.assertEqual(kwargs['headers']['api-key'], 'xkeysib-test-123')
+        self.assertEqual(kwargs['json']['to'], [{'email': 'animehaytv05@gmail.com'}])
+
+    @patch('apps.notifications.services.requests.post')
+    def test_email_webhook_used_when_env_url_set(self, mock_post):
+        import os
+        from unittest.mock import MagicMock
+        from apps.notifications.services import _send_email_message
+
+        mock_resp = MagicMock(status_code=200)
+        mock_resp.json.return_value = {'ok': True}
+        mock_post.return_value = mock_resp
+
+        with patch.dict(os.environ, {'EMAIL_WEBHOOK_URL': 'https://script.google.com/macros/s/test/exec', 'EMAIL_WEBHOOK_SECRET': 'sec123'}):
+            _send_email_message(
+                subject='Test Webhook',
+                message='Body',
+                html_message='<p>Body</p>',
+                recipient_email='animehaytv05@gmail.com',
+            )
+
+        self.assertEqual(mock_post.call_count, 1)
+        args, kwargs = mock_post.call_args
+        self.assertEqual(args[0], 'https://script.google.com/macros/s/test/exec')
+        self.assertEqual(kwargs['json']['to'], 'animehaytv05@gmail.com')
+        self.assertEqual(kwargs['json']['secret'], 'sec123')
