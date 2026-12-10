@@ -53,7 +53,7 @@ def _delete_user_face_id(user):
     đặt lại trạng thái `face_enrolled=False` trên Account và dọn ảnh cũ trên Supabase Storage.
     """
     old_urls = set()
-    if user.avatar_url:
+    if user.avatar_url and 'defaults/default_avatar.png' not in user.avatar_url:
         old_urls.add(user.avatar_url)
 
     existing_profile = FaceProfile.objects.filter(user=user).first()
@@ -643,11 +643,7 @@ def review_face_submission(request, account_id, submission_id):
             })
             user.face_enrolled = True
             user.face_enrolled_at = timezone.now()
-            previous_photo = user.avatar_url
-            if previous_photo and previous_photo != submission.photo_url:
-                transaction.on_commit(lambda: delete_supabase_file_by_url(previous_photo))
-            user.avatar_url = submission.photo_url
-            user.save(update_fields=['face_enrolled', 'face_enrolled_at', 'avatar_url'])
+            user.save(update_fields=['face_enrolled', 'face_enrolled_at'])
             submission.delete()
         else:
             _discard_submission(user)

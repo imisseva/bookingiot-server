@@ -31,11 +31,7 @@ def mobile_data_view(request):
 
     # 1. USER PROFILE
     face_enrolled = bool(getattr(user, 'face_enrolled', False))
-    avatar_url = None
-    if hasattr(user, 'face_profile') and user.face_profile and user.face_profile.photo_url:
-        avatar_url = user.face_profile.photo_url
-    elif hasattr(user, 'avatar_url') and user.avatar_url:
-        avatar_url = user.avatar_url
+    avatar_url = (getattr(user, 'avatar_url', '') or '').strip() or request.build_absolute_uri('/static/img/default-avatar.png')
 
     unread_notifs = NotificationQueue.objects.filter(recipient=user, is_read=False).count()
     user_data = {
