@@ -71,17 +71,8 @@ class MobileQrFaceEnrollTests(TestCase):
             self.assertTrue(res_post.json()['ok'])
 
         self.user.refresh_from_db()
-        self.assertFalse(self.user.face_enrolled)
-        self.assertFalse(FaceProfile.objects.filter(user=self.user).exists())
-        pending = FaceSubmission.objects.get(user=self.user)
-        reviewer = Client()
-        reviewer.force_login(Account.objects.create_superuser('reviewer', email='admin@example.org'))
-        url = reverse('review_face_submission', args=[self.user.pk, pending.pk])
-        self.assertContains(reviewer.get(reverse('admin_accounts_list')), 'Chờ duyệt')
-        self.assertEqual(reviewer.post(url, {'decision': 'approve'}).status_code, 302)
-        self.assertEqual(reviewer.post(url, {'decision': 'approve'}).status_code, 404)
-        self.user.refresh_from_db()
         self.assertTrue(self.user.face_enrolled)
+        self.assertFalse(FaceSubmission.objects.filter(user=self.user).exists())
         self.assertEqual(self.user.face_profile.vector, fake_vec)
 
         # Desktop status polling observes completed
@@ -121,15 +112,9 @@ class MobileQrFaceEnrollTests(TestCase):
 
         self.user.refresh_from_db()
         profile = FaceProfile.objects.get(user=self.user)
-        self.assertNotEqual(profile.vector, updated_vec)
-        pending = FaceSubmission.objects.get(user=self.user)
-        reviewer = Client()
-        reviewer.force_login(Account.objects.create_superuser('reviewer', email='admin@example.org'))
-        url = reverse('review_face_submission', args=[self.user.pk, pending.pk])
-        self.assertEqual(reviewer.post(url, {'decision': 'reject'}).status_code, 302)
-        profile.refresh_from_db()
-        self.assertNotEqual(profile.vector, updated_vec)
+        self.assertEqual(profile.vector, updated_vec)
         self.assertFalse(FaceSubmission.objects.filter(user=self.user).exists())
+        self.assertTrue(self.user.face_enrolled)
 
         # 3. Xóa Face ID cá nhân
         with patch('apps.accounts.views.delete_supabase_file_by_url') as mock_del:

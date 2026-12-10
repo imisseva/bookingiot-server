@@ -114,12 +114,26 @@ def _enroll_user_three_angles(user, f_front=None, f_left=None, f_right=None, use
 
     photo_url = upload_employee_face(images[0], user.username, secrets.token_hex(12)) if images else None
     if not photo_url:
-        raise FaceExtractionError('Chưa lưu được ảnh để duyệt. Vui lòng gửi lại.')
+        raise FaceExtractionError('Chưa lưu được ảnh khuôn mặt. Vui lòng gửi lại.')
     with transaction.atomic():
         Account.objects.select_for_update().get(pk=user.pk)
         _discard_submission(user)
-        FaceSubmission.objects.create(user=user, vector=vector, samples_count=samples_count,
-                                      model_name='ResNet34-512d', photo_url=photo_url)
+        existing_profile = FaceProfile.objects.filter(user=user).first()
+        old_photo = existing_profile.photo_url if existing_profile else None
+        FaceProfile.objects.update_or_create(
+            user=user,
+            defaults={
+                'vector': vector,
+                'samples_count': samples_count,
+                'model_name': 'ResNet34-512d',
+                'photo_url': photo_url,
+            },
+        )
+        user.face_enrolled = True
+        user.face_enrolled_at = timezone.now()
+        user.save(update_fields=['face_enrolled', 'face_enrolled_at'])
+        if old_photo and old_photo != photo_url:
+            transaction.on_commit(lambda: delete_supabase_file_by_url(old_photo))
 
     return pose_summary
 
@@ -278,15 +292,18 @@ def register_view(request):
                         pass
 
                 if images and not uploaded_avatar_url:
-                    raise FaceExtractionError('Chưa lưu được ảnh để duyệt. Vui lòng gửi lại.')
+                    raise FaceExtractionError('Chưa lưu được ảnh khuôn mặt. Vui lòng gửi lại.')
                 with transaction.atomic():
                     account = form.save(commit=False)
                     account.role = 'User'
                     account.set_password(form.cleaned_data['password'])
+                    if has_all_three:
+                        account.face_enrolled = True
+                        account.face_enrolled_at = timezone.now()
                     account.save()
 
                     if has_all_three:
-                        FaceSubmission.objects.create(
+                        FaceProfile.objects.create(
                             user=account,
                             vector=vector,
                             samples_count=samples_count,
@@ -356,7 +373,7 @@ def face_enroll_view(request):
                 f_right=f_right,
                 use_demo=use_demo,
             )
-            success_msg = 'Đã gửi Face ID để quản trị viên duyệt.'
+            success_msg = 'Đã đăng ký và kích hoạt Face ID thành công.'
             if request.headers.get('x-requested-with') == 'XMLHttpRequest' or 'application/json' in request.headers.get('accept', ''):
                 return JsonResponse({'ok': True, 'message': success_msg})
             messages.success(request, success_msg)
@@ -581,7 +598,7 @@ def mobile_face_enroll_view(request, token):
             f_right=f_right,
             use_demo=False,
         )
-        ok_msg = "Đã gửi Face ID để quản trị viên duyệt."
+        ok_msg = "Đã đăng ký và kích hoạt Face ID thành công."
         cache.set(
             _qr_cache_key(token),
             {
