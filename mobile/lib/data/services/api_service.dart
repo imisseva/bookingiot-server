@@ -580,6 +580,7 @@ class ApiService {
     final uri = Uri.parse('$_baseUrl/iot/halls/$hallId/control/');
     try {
       final headers = _buildHeaders();
+      if (!kIsWeb) headers['Referer'] = uri.toString();
       headers['Accept'] = 'application/json';
       headers['X-Requested-With'] = 'XMLHttpRequest';
       final Map<String, String> body = {

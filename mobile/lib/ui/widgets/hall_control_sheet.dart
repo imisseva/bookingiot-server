@@ -450,12 +450,11 @@ class _HallControlSheetState extends State<HallControlSheet> {
                       const SizedBox(height: 72),
                     ],
                   ),
-                  if (!_isLoading && _detail?.checkedIn == true)
-                    RoomVoiceBubble(
-                      hallId: widget.hallId,
-                      viewModel: widget.viewModel,
-                      onVoiceResponse: _handleVoiceResponse,
-                    ),
+                  RoomVoiceBubble(
+                    hallId: widget.hallId,
+                    viewModel: widget.viewModel,
+                    onVoiceResponse: _handleVoiceResponse,
+                  ),
                 ]),
           ),
         ],
