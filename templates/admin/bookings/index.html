@@ -90,11 +90,16 @@
                         <span class="status-pill status-pill-active"><span class="status-pill-dot"></span>Đã duyệt</span>
                         {% elif booking.status == 'Từ Chối' %}
                         <span class="status-pill status-pill-danger"><span class="status-pill-dot"></span>Từ chối</span>
+                        {% elif booking.status == 'Đã Hủy' %}
+                        <span class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Đã hủy</span>
                         {% else %}
-                        <span class="status-pill status-pill-secondary"><span class="status-pill-dot"></span>Chờ duyệt</span>
+                        <span class="status-pill status-pill-warning"><span class="status-pill-dot"></span>Chờ duyệt</span>
                         {% endif %}
                     </td>
                     <td class="text-end pe-4 nowrap">
+                        {% if booking.status == 'Đã Hủy' %}
+                        <span class="text-muted small">Đã hủy</span>
+                        {% else %}
                         <div class="d-inline-flex gap-1.5">
                             <!-- Duyệt -->
                             <form method="post" action="{% url 'admin_booking_update_status' booking.id %}" class="d-inline m-0">
@@ -113,6 +118,7 @@
                                 </button>
                             </form>
                         </div>
+                        {% endif %}
                     </td>
                 </tr>
                 {% empty %}

@@ -288,6 +288,17 @@ class BookingsUnitAndIntegrationTests(TestCase):
         self.assertFalse(b1.conflict)
         self.assertFalse(b2.conflict)
 
+        # Admin cannot approve a cancelled booking
+        self.client.force_login(self.admin)
+        res_admin_try = self.client.post(
+            reverse('admin_booking_update_status', args=[b1.id]),
+            {'status': 'Duyệt'},
+            HTTP_ACCEPT='application/json',
+        )
+        self.assertEqual(res_admin_try.status_code, 400)
+        b1.refresh_from_db()
+        self.assertEqual(b1.status, 'Đã Hủy')
+
     def test_admin_list_hides_past_and_calendar_shows_week_day_including_past(self):
         now = timezone.now()
         past_approved = Booking.objects.create(

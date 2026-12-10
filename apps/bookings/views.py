@@ -565,6 +565,17 @@ def admin_booking_update_status(request, booking_id):
             return redirect('admin_bookings_list')
         new_status = request.POST.get('status')
 
+        if booking.status == 'Đã Hủy':
+            err_msg = 'Đơn đặt phòng này đã bị hủy, không thể duyệt hoặc thay đổi trạng thái.'
+            if (
+                request.headers.get('Accept') == 'application/json'
+                or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+                or request.GET.get('format') == 'json'
+            ):
+                return JsonResponse({'ok': False, 'success': False, 'error': err_msg}, status=400)
+            messages.error(request, err_msg)
+            return redirect('admin_bookings_list')
+
         if new_status in ['Duyệt', 'Chưa Duyệt', 'Từ Chối', 'Đã Hủy']:
             if new_status == 'Duyệt':
                 # Chặn tuyệt đối nếu đã có cuộc họp khác được Duyệt tại cùng phòng và trùng khung giờ (kể cả +30p sau kết thúc)
