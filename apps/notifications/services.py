@@ -52,7 +52,9 @@ def _full_url(path, base_url=None):
         return ''
     if path.startswith('http://') or path.startswith('https://'):
         return path
-    base = (base_url or getattr(settings, 'SITE_URL', '') or os.getenv('SITE_URL', 'http://localhost:8000')).rstrip('/')
+    railway_domain = os.getenv('RAILWAY_PUBLIC_DOMAIN', '').strip()
+    default_site = f"https://{railway_domain}" if railway_domain else 'http://localhost:8000'
+    base = (base_url or getattr(settings, 'SITE_URL', '') or os.getenv('SITE_URL', '').strip() or default_site).rstrip('/')
     return f"{base}{path}" if path.startswith('/') else f"{base}/{path}"
 
 
@@ -106,10 +108,10 @@ def _send_email_message(subject, message, html_message, recipient_email, connect
             raise RuntimeError(f"Email webhook error {resp.status_code}: {resp.text[:300]}")
         try:
             body = resp.json()
-            if isinstance(body, dict) and body.get('ok') is False:
-                raise RuntimeError(f"Email webhook rejected: {body.get('error') or resp.text[:200]}")
-        except ValueError:
-            pass
+        except ValueError as exc:
+            raise RuntimeError(f"Email webhook returned non-JSON ({resp.status_code}): {resp.text[:200]}") from exc
+        if not isinstance(body, dict) or not body.get('ok'):
+            raise RuntimeError(f"Email webhook rejected: {body if isinstance(body, dict) else resp.text[:200]}")
         return
 
     brevo_api_key = os.getenv('BREVO_API_KEY', '').strip()
